@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+
+# PyInstaller output (packaging/build_mac_app.sh)
+build/
+dist/
+
+# macOS
+.DS_Store

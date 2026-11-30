@@ -1,0 +1,142 @@
+# Bukujutsu 🧘
+
+A relaxation neurofeedback game for the **g.tec Unicorn** headset, built with
+**Panda3D** and **gPype**. A cartoon monk sits in lotus pose in a Japanese temple
+courtyard. The more relaxed you are, the higher he floats. Keep him in the air
+for **30 seconds in a row** within the **2-minute** session to reach enlightenment.
+
+## Main menu
+
+| Option | What it does |
+|---|---|
+| **Start Levitating** | signal check → calibration (focus, relax) → 2-minute session |
+| **Check EEG Signal** | top-down head montage of the 8 Unicorn electrodes, colour-coded by signal quality |
+| **Options** | choose the headset: a Unicorn found over Bluetooth (or auto-detect), or the simulated headset |
+
+**Signal quality** is the peak-to-peak amplitude of the filtered signal (1–40 Hz,
+mains notch) over the last 2 s: **green ≤ 100 µV**, **yellow ≤ 200 µV**,
+**red > 200 µV**. Electrodes follow the standard Unicorn montage: Fz, C3, Cz,
+C4, Pz, PO7, Oz, PO8. Red back-of-head channels (Pz, PO7, Oz, PO8) are also
+left out of the relaxation score.
+
+## How it works
+
+```
+gp.HybridBlack (Unicorn, 8 ch @ 250 Hz)
+   └─> gp.Bandstop 48–52 Hz ─> gp.Bandpass 1–40 Hz ─> RingBufferSink (custom gp.INode)
+                                                              │
+game (4×/s): Welch PSD over the last 2 s on Pz, PO7, Oz, PO8  ◄┘
+             relax index = log10(alpha 8–12 Hz / beta 13–30 Hz), median over clean channels
+```
+
+* **Calibration**, three steps:
+  1. **Signal check**: the head montage. Adjust the headset until the electrodes are green.
+  2. **Focus (20 s)**: mental arithmetic problems on screen (beta up, alpha down).
+  3. **Relax (20 s)**: slow breathing with the on-screen orb (alpha up).
+
+  The medians of the two phases set the range of the calm meter. If they
+  overlap, it falls back to an adaptive range based on the spread of all
+  calibration data.
+* **Gameplay**: the calm level (0–1) is smoothed with a 1 s time constant. The
+  monk lifts off at 0.5 and lands again below 0.4 (hysteresis). The streak timer
+  runs only while he is aloft and resets when he lands.
+* **Artefacts**: windows whose back-of-head channels are flat (< 1 µV) or red
+  (> 200 µV peak-to-peak) are skipped. After 3 s without clean data the monk
+  slowly sinks.
+
+## Running
+
+Open this folder in VS Code; it picks up `venv/bin/python` as the interpreter
+(see `.vscode/settings.json`). Choose a configuration in *Run and Debug*:
+
+| Configuration | What it does |
+|---|---|
+| Bukujutsu | starts on the main menu with the Unicorn (auto-detect) selected |
+| Bukujutsu (fullscreen) | same, fullscreen |
+| Bukujutsu (simulated headset preselected) | simulated headset through gPype, **hold SPACE to relax** |
+| Bukujutsu (offline simulator, no gPype) | simulated headset without gPype |
+
+Or from a terminal:
+
+```bash
+venv/bin/python bukujutsu.py
+```
+
+Options: `--sim` preselects the simulated headset, `--serial UN-XXXX.XX.XX`
+preselects a specific Unicorn, `--notch 60` sets the mains notch for 60 Hz
+countries, and `--fullscreen` runs fullscreen.
+
+**Keys:** `↑`/`↓` + `ENTER` in menus (or the mouse) · `SPACE` relax (simulator only) ·
+`C` recalibrate · `ESC` back to the menu / quit · `R` retry after a connection error.
+
+### Mac app
+
+Build a stand-alone `Bukujutsu.app` (Apple silicon, no Python needed to run it):
+
+```bash
+packaging/build_mac_app.sh
+```
+
+The app lands in `dist/Bukujutsu.app`. Drag it to `/Applications` and start it
+like any other app. The same command-line options work for testing, e.g.
+`dist/Bukujutsu.app/Contents/MacOS/Bukujutsu --sim`.
+
+* **Bluetooth:** the app declares why it needs Bluetooth, so on first launch
+  macOS asks once: click **Allow**. gPype checks for g.tec devices in the
+  background even with the simulated headset, so the question can come up
+  before you pick a Unicorn.
+* **Other Macs:** the build is signed ad hoc, which is enough on the Mac that
+  built it. On another Mac, Gatekeeper blocks it the first time: right-click
+  the app, choose **Open**, and confirm. To hand it out widely, sign it with a
+  Developer ID (`codesign_identity` in `packaging/Bukujutsu.spec`) and
+  notarize it.
+* **Icon:** `packaging/build_mac_app.sh --icon` re-renders it from the monk model.
+
+### Bluetooth permission (macOS)
+
+Finding and opening a Unicorn uses Bluetooth. When you run the Python script,
+macOS only allows that if the app you start it from (e.g. Visual Studio Code or Terminal) has been granted
+Bluetooth under **System Settings › Privacy & Security › Bluetooth**. Without
+it, macOS kills the process outright. Discovery therefore runs in a child
+process, and the game shows a message instead of closing.
+
+## Setup
+
+Everything runs from the local virtual environment in `venv/` (Python 3.13,
+gPype 4.2). To recreate it:
+
+```bash
+python3.13 -m venv venv
+venv/bin/python -m pip install -r requirements.txt
+```
+
+The `devices` extra of gPype brings in the Unicorn driver (`gtec-unicorn`); plain
+`pip install gpype` leaves it out since gPype 4.0.
+
+## Tuning
+
+Constants at the top of `bukujutsu.py`:
+
+| Constant | Default | Meaning |
+|---|---|---|
+| `SESSION_S` | 120 | session length |
+| `WIN_STREAK_S` | 30 | consecutive seconds aloft to win |
+| `CAL_PHASE_S` | 20 | length of each calibration phase |
+| `LEVEL_TAU_S` | 1.0 | smoothing of the calm level (higher = steadier, slower) |
+| `LIFT_ON` / `LIFT_OFF` | 0.5 / 0.4 | lift-off / landing thresholds |
+
+Quality thresholds (`PTP_GOOD_UV`, `PTP_FAIR_UV`), frequency bands and channel
+selection are in `eeg.py`.
+
+## Files
+
+* `bukujutsu.py`: game, main menu, options, scenes/state machine, HUD
+* `montage.py`: head montage widget for the signal check
+* `eeg.py`: gPype pipeline, Unicorn discovery, simulator, signal quality, alpha/beta feature, calibration
+* `world.py`: procedural temple courtyard (hall, torii, pagoda, lanterns, sakura, petals) and the monk
+* `geometry.py`: mesh builder with cartoon outlines (inverted hull); no external assets
+* `packaging/`: Mac app build (`build_mac_app.sh`, PyInstaller spec, icon renderer, bundled Panda3D config)
+
+If gPype ever rejects the custom sink node, the Unicorn pipeline automatically
+uses gPype's stock `UDPSender` (localhost:56000) instead, and the game receives
+the samples over UDP.

@@ -1,0 +1,4 @@
+gpype[devices]>=4.2
+panda3d>=1.10.16
+numpy
+scipy

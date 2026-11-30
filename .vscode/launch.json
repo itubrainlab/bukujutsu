@@ -1,0 +1,40 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Bukujutsu",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/bukujutsu.py",
+      "python": "${workspaceFolder}/venv/bin/python",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Bukujutsu (fullscreen)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/bukujutsu.py",
+      "args": ["--fullscreen"],
+      "python": "${workspaceFolder}/venv/bin/python",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Bukujutsu (simulated headset preselected)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/bukujutsu.py",
+      "args": ["--sim"],
+      "python": "${workspaceFolder}/venv/bin/python",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Bukujutsu (offline simulator, no gPype)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/bukujutsu.py",
+      "args": ["--offline-sim"],
+      "python": "${workspaceFolder}/venv/bin/python",
+      "console": "integratedTerminal"
+    }
+  ]
+}
