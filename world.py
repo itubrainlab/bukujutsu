@@ -1,14 +1,14 @@
-"""Procedural Japanese temple courtyard and a cartoon monk modelled on
-Tien Shinhan: bald, three-eyed, bare-chested, in green gi trousers with a
+"""Procedural Tenkaichi Budokai fighting stage and a cartoon fighter modelled
+on Tien Shinhan: bald, three-eyed, bare-chested, in green gi trousers with a
 red sash (two arms only)."""
 from __future__ import annotations
 
 import math
 import random
 
-from panda3d.core import (AmbientLight, ColorBlendAttrib, DirectionalLight,
-                          Fog, NodePath, PointLight, TransparencyAttrib, Vec3,
-                          CardMaker)
+from panda3d.core import (AmbientLight, CardMaker, ColorBlendAttrib,
+                          DirectionalLight, Fog, NodePath, PointLight,
+                          TransparencyAttrib, Vec3)
 
 from geometry import (MeshBuilder, hexcol, mix, petal_texture, radial_texture,
                       shade)
@@ -24,10 +24,7 @@ STONE_LIGHT = hexcol("#b9b4a8")
 ROOF = hexcol("#3d4858")
 ROOF_UNDER = hexcol("#5a3d27")
 GOLD = hexcol("#e0b340")
-SAND = hexcol("#cdb98f")
-SAND_DARK = hexcol("#bba57a")
-SAKURA = [hexcol("#f7c6d9"), hexcol("#f4b0c8"), hexcol("#fbd9e5"), hexcol("#ec9fbd")]
-PINE = [hexcol("#2f5a3a"), hexcol("#3a6b45"), hexcol("#28503a")]
+PALM = [hexcol("#3f7d4e"), hexcol("#4a8a57"), hexcol("#356b44")]  # palm fronds
 # the monk's training outfit (Tien's: bare chest, green gi, red sash)
 TROUSERS = hexcol("#3f8f3e")      # loose green gi trousers
 SASH = hexcol("#c8102e")          # wide red sash
@@ -54,7 +51,7 @@ def _glow_mode(np_: NodePath):
 # ---------------------------------------------------------------------------
 def build_sky(parent: NodePath) -> NodePath:
     mb = MeshBuilder("sky")
-    zenith, mid, horizon = hexcol("#5f73b0"), hexcol("#d79aa8"), hexcol("#fbd2a6")
+    zenith, mid, horizon = hexcol("#2f6fc4"), hexcol("#79aede"), hexcol("#d8e9f2")
 
     def col(u):
         z = u.z
@@ -75,26 +72,15 @@ def build_sky(parent: NodePath) -> NodePath:
     sky.setDepthWrite(False)
     sky.setCompass()
 
-    # setting sun and a few soft clouds
-    cm = CardMaker("sun")
-    cm.setFrame(-1, 1, -1, 1)
-    sun = sky.attachNewNode(cm.generate())
-    sun.setTexture(radial_texture(128, power=1.2))
-    sun.setColor(1.0, 0.88, 0.65, 1)
-    sun.setPos(-60, 330, 45)
-    sun.setScale(55)
-    sun.setBillboardPointEye()
-    _glow_mode(sun)
-    sun.setBin("background", 1)
-
+    # a few big puffy white clouds
     rng = random.Random(4)
     clouds = MeshBuilder("clouds")
     for _ in range(9):
         cx, cy, cz = rng.uniform(-260, 260), rng.uniform(250, 330), rng.uniform(55, 120)
         for _ in range(5):
             clouds.add_sphere((cx + rng.uniform(-25, 25), cy, cz + rng.uniform(-3, 4)),
-                              (rng.uniform(14, 26), 6, rng.uniform(4, 7)),
-                              (1.0, 0.9, 0.9, 0.55), seg=12, rings=6)
+                              (rng.uniform(16, 30), 7, rng.uniform(5, 8)),
+                              (1.0, 1.0, 1.0, 0.85), seg=12, rings=6)
     cl = clouds.node()
     cl.reparentTo(sky)
     cl.setTransparency(TransparencyAttrib.MAlpha)
@@ -110,7 +96,7 @@ def build_mountains(parent):
         y = rng.uniform(150, 230)
         r = rng.uniform(40, 75)
         h = rng.uniform(28, 55)
-        c = mix(hexcol("#7c86ab"), hexcol("#a597b6"), rng.random())
+        c = mix(hexcol("#8496b4"), hexcol("#a7bcd2"), rng.random())
         mb.add_cylinder((x, y, -2), r, r * 0.08, h, c, seg=9, caps=False)
     # a snow-capped volcano
     mb.add_cylinder((70, 260, -2), 110, 18, 85, hexcol("#6f7aa3"), seg=28, caps=False)
@@ -121,38 +107,31 @@ def build_mountains(parent):
 
 
 def build_ground(parent):
+    """Flat tan tiled arena floor with grout lines, from the viewer to the wall."""
     mb = MeshBuilder("ground")
-    mb.add_annulus((0, 0, 0), 0, 300, SAND, seg=64, outer_color=hexcol("#b9b08f"))
-    # raked gravel rings around the meditation dais
-    for k, r in enumerate([2.9, 3.6, 4.3, 5.0, 5.7, 6.4]):
-        mb.add_annulus((0, 0, 0.012 + k * 0.001), r, r + 0.18, SAND_DARK, seg=72)
-    # flagstone path: from the viewer to the dais and from the dais to the hall
-    rng = random.Random(1)
-    y = -15.0
-    while y < 10.2:
-        if not -2.6 < y < 2.4:
-            for x in (-0.8, 0.8):
-                w, d = rng.uniform(1.3, 1.55), rng.uniform(0.9, 1.15)
-                c = shade(STONE_LIGHT, rng.uniform(0.9, 1.06))
-                mb.add_box((x + rng.uniform(-.05, .05), y, 0.05), (w, d, 0.1), c,
-                           hpr=(rng.uniform(-4, 4), 0, 0))
-        y += 1.25
+    TILES = hexcol("#d9c47a")
+    GROUT = hexcol("#b3a05e")
+    mb.add_box((0, 6, -0.05), (50, 54, 0.12), TILES)
+    for x in range(-24, 25, 3):
+        mb.add_box((x, 6, 0.018), (0.07, 54, 0.012), GROUT)
+    for y in range(-21, 34, 3):
+        mb.add_box((0, y, 0.018), (50, 0.07, 0.012), GROUT)
     g = mb.node()
     g.reparentTo(parent)
     return g
 
 
-def build_dais(parent):
-    mb = MeshBuilder("dais")
-    mb.add_cylinder((0, 0, 0), 2.15, 2.05, 0.3, STONE, seg=40)
-    mb.add_cylinder((0, 0, 0.3), 1.85, 1.8, 0.15, STONE_LIGHT, seg=40)
-    # lotus petals carved around the dais rim
-    for i in range(16):
-        a = 2 * math.pi * i / 16
-        mb.add_sphere((2.05 * math.cos(a), 2.05 * math.sin(a), 0.22), (0.32, 0.32, 0.16),
-                      shade(STONE_LIGHT, 1.05), seg=10, rings=6, hpr=(math.degrees(a), 0, 0))
-    # zafu meditation cushion
-    mb.add_sphere((0, 0, 0.6), (1.05, 1.05, 0.22), hexcol("#7e2433"), seg=32, rings=12)
+def build_stage(parent):
+    """The fighting ring: painted circle and start lines on the tiles,
+    and the cushion the fighter sits on."""
+    mb = MeshBuilder("stage")
+    # stone ring outlining the fighting area
+    mb.add_annulus((0, 0, 0.03), 2.55, 2.7, hexcol("#8f8577"), seg=72)
+    # two parallel start lines near the centre
+    for y in (-0.75, 0.75):
+        mb.add_box((0, y, 0.026), (3.4, 0.14, 0.012), hexcol("#efe8d4"))
+    # zafu meditation cushion resting on the tiles
+    mb.add_sphere((0, 0, 0.24), (1.05, 1.05, 0.22), hexcol("#7e2433"), seg=32, rings=12)
     d = mb.node(ink=0.03)
     d.reparentTo(parent)
     return d
@@ -277,103 +256,62 @@ def _GLOW_TEX():
     return _glow_cache["t"]
 
 
-def build_pagoda(parent, pos, tiers=5):
-    mb = MeshBuilder("pagoda")
-    x, y, z = pos
-    mb.add_box((x, y, z + 0.4), (6.5, 6.5, 0.8), STONE)
-    z += 0.8
-    for i in range(tiers):
-        w = 4.4 - 0.42 * i
-        h = 1.7 if i == 0 else 1.25
-        mb.add_box((x, y, z + h / 2), (w, w, h), PLASTER)
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                mb.add_box((x + sx * (w / 2 - 0.12), y + sy * (w / 2 - 0.12), z + h / 2), (0.3, 0.3, h), VERMILION)
-        mb.add_box((x, y - w / 2 - 0.01, z + h * 0.45), (w * 0.35, 0.05, h * 0.65), DARK_WOOD)
-        mb.add_box((x, y, z + h + 0.12), (w + 0.6, w + 0.6, 0.25), hexcol("#2f6b5f"))
-        rw = w + 3.0
-        mb.add_hip_roof((x, y, z + h + 0.3), rw, rw, 0.9 + 0.05 * i, ROOF, ROOF_UNDER,
-                        curl=0.55, ridge_ratio=0.0, sag=1.9, thickness=0.2)
-        z += h + 0.75
-    # sorin spire
-    mb.add_cylinder((x, y, z - 0.2), 0.18, 0.12, 4.0, GOLD, seg=10)
-    for k in range(9):
-        mb.add_cylinder((x, y, z + 0.4 + k * 0.33), 0.45 - k * 0.025, 0.45 - k * 0.025, 0.08, GOLD, seg=12)
-    mb.add_sphere((x, y, z + 4.0), 0.28, GOLD, seg=10, rings=8)
-    p = mb.node(ink=0.05)
-    p.reparentTo(parent)
-    return p
-
-
-def build_torii(parent, y=7.0, half_span=3.9, height=6.8):
-    mb = MeshBuilder("torii")
+def build_demon_mask(parent, pos, scale=1.0):
+    """Wall-mounted grey oni mask with curved horns and a fanged grin."""
+    mb = MeshBuilder("mask")
+    GRAY = hexcol("#8f8e96")
+    BONE = hexcol("#ded8c6")
+    mb.add_sphere((0, 0, 0), (1.5, 0.55, 1.2), GRAY, seg=24, rings=14)
     for sx in (-1, 1):
-        mb.add_cylinder((sx * half_span, y, 0), 0.45, 0.45, 0.5, INK, seg=16)
-        mb.add_cylinder((sx * half_span, y, 0.5), 0.36, 0.31, height - 0.5, VERMILION, seg=16)
-    mb.add_box((0, y, height - 1.2), (2 * half_span + 1.6, 0.4, 0.42), VERMILION)  # nuki
-    mb.add_box((0, y, height - 0.35), (0.4, 0.35, 1.1), VERMILION)                # gakuzuka
-    mb.add_box((0, y - 0.21, height - 0.5), (1.0, 0.08, 0.75), INK)                # plaque
-    mb.add_box((0, y, height + 0.25), (2 * half_span + 2.2, 0.55, 0.38), VERMILION)  # shimaki
-    pts = []
-    span = half_span + 1.7
-    for i in range(21):
-        u = -1 + 2 * i / 20
-        pts.append((u * span, y, height + 0.65 + 0.45 * abs(u) ** 2.5))
-    mb.add_tube(pts, 0.32, INK, seg=10)                                            # kasagi
-    t = mb.node(ink=0.05)
-    t.reparentTo(parent)
-    return t
+        mb.add_tube([(sx * 0.7, -0.3, 0.85), (sx * 1.15, -0.5, 1.45), (sx * 1.5, -0.7, 2.0)],
+                    [0.2, 0.15, 0.08], BONE, seg=8)                              # horn
+        mb.add_sphere((sx * 0.52, -0.5, 0.35), 0.3, hexcol("#efe9dc"), seg=10, rings=8)   # eye
+        mb.add_sphere((sx * 0.52, -0.63, 0.35), 0.13, hexcol("#332115"), seg=8, rings=6)  # pupil
+    mb.add_box((0, -0.5, -0.45), (1.5, 0.5, 0.55), hexcol("#3a2619"))           # mouth
+
+    def fang(x, base, h, down):
+        mb.add_cylinder((x, -0.55, base), 0.06, 0.0, h, BONE, seg=6,
+                        hpr=(0, 0, 180 if down else 0))
+    for i in range(6):
+        x = -0.55 + i * 0.22
+        fang(x, -0.22, 0.24, True)          # upper fangs point down
+        fang(x + 0.11, -0.52, 0.2, False)   # lower teeth point up
+    m = mb.node(ink=0.04)
+    m.reparentTo(parent)
+    m.setPos(*pos)
+    m.setScale(scale)
+    return m
 
 
-def build_stone_lantern(parent, pos):
-    mb = MeshBuilder("toro")
-    x, y, z = pos
-    mb.add_cylinder((x, y, z), 0.6, 0.55, 0.25, STONE, seg=6)
-    mb.add_cylinder((x, y, z + 0.25), 0.2, 0.2, 1.1, STONE_LIGHT, seg=10)
-    mb.add_cylinder((x, y, z + 1.35), 0.55, 0.5, 0.2, STONE, seg=6)
-    mb.add_box((x, y, z + 1.85), (0.7, 0.7, 0.8), STONE_LIGHT)
-    mb.add_box((x, y - 0.33, z + 1.85), (0.38, 0.1, 0.42), hexcol("#ffcf66"))
-    mb.add_box((x, y + 0.33, z + 1.85), (0.38, 0.1, 0.42), hexcol("#ffcf66"))
-    mb.add_cylinder((x, y, z + 2.25), 0.95, 0.12, 0.6, STONE, seg=6)
-    mb.add_sphere((x, y, z + 3.0), (0.2, 0.2, 0.28), STONE_LIGHT, seg=10, rings=8)
-    n = mb.node(ink=0.035)
-    n.reparentTo(parent)
-    _add_glow(parent, (x, y - 0.45, z + 1.85), 1.1, (1.0, 0.75, 0.35, 0.8))
-    return n
+def build_banners(parent):
+    """Tall wooden poles with plain red cloth banners, flanking the arena."""
+    for sx in (-1, 1):
+        x = sx * 7.2
+        mb = MeshBuilder("banner")
+        mb.add_cylinder((x, 3.6, 0), 0.14, 0.14, 6.6, hexcol("#6b4a2c"), seg=10)
+        mb.add_box((x, 3.55, 4.9), (0.9, 0.05, 3.0), hexcol("#c8402e"))
+        mb.add_box((x, 3.54, 6.35), (1.05, 0.07, 0.12), GOLD)
+        n = mb.node(ink=0.03)
+        n.reparentTo(parent)
 
 
-def build_sakura(parent, pos, scale=1.0, seed=0):
+def build_palm(parent, pos, scale=1.0, seed=0):
+    """Coconut palm for the Budokai island."""
     rng = random.Random(seed)
-    mb = MeshBuilder("sakura")
+    mb = MeshBuilder("palm")
     x, y, z = pos
-    trunk = [(x, y, z), (x + 0.2 * scale, y, z + 1.6 * scale), (x - 0.1 * scale, y + 0.1, z + 3.0 * scale)]
-    mb.add_tube(trunk, [0.4 * scale, 0.3 * scale, 0.22 * scale], hexcol("#5b3a2e"), seg=10)
+    trunk = [(x, y, z), (x + 0.5 * scale, y, z + 2.3 * scale),
+             (x + 0.9 * scale, y, z + 4.0 * scale)]
+    mb.add_tube(trunk, [0.32 * scale, 0.25 * scale, 0.18 * scale],
+                hexcol("#8a6a42"), seg=8)
     top = Vec3(*trunk[-1])
-    for _ in range(4):
-        a = rng.uniform(0, 2 * math.pi)
-        end = top + Vec3(math.cos(a) * 1.6 * scale, math.sin(a) * 1.2 * scale, rng.uniform(0.6, 1.4) * scale)
-        mb.add_tube([top, (top + end) * 0.5 + Vec3(0, 0, 0.2 * scale), end], 0.12 * scale, hexcol("#5b3a2e"), seg=8)
-    for _ in range(16):
-        c = rng.choice(SAKURA)
-        off = Vec3(rng.uniform(-2.2, 2.2), rng.uniform(-1.8, 1.8), rng.uniform(0.3, 2.4)) * scale
-        r = rng.uniform(0.9, 1.5) * scale
-        mb.add_sphere(top + off, (r, r, r * 0.8), c, seg=14, rings=9)
-    t = mb.node(ink=0.06)
-    t.reparentTo(parent)
-    return t, top
-
-
-def build_pine(parent, pos, scale=1.0, seed=0):
-    rng = random.Random(seed)
-    mb = MeshBuilder("pine")
-    x, y, z = pos
-    mb.add_tube([(x, y, z), (x + 0.3 * scale, y, z + 2.5 * scale), (x - 0.2 * scale, y, z + 5 * scale)],
-                [0.35 * scale, 0.28 * scale, 0.18 * scale], hexcol("#4a3328"), seg=8)
-    for k in range(5):
-        zz = z + (2.0 + k * 0.85) * scale
-        r = (2.4 - k * 0.38) * scale
-        mb.add_sphere((x + rng.uniform(-0.4, 0.4) * scale, y, zz), (r, r * 0.9, 0.45 * scale),
-                      rng.choice(PINE), seg=14, rings=8)
+    for k in range(7):
+        a = 2 * math.pi * k / 7 + rng.uniform(-0.2, 0.2)
+        d = Vec3(math.cos(a), math.sin(a), 0)
+        p1 = top + d * 1.4 * scale + Vec3(0, 0, 0.3 * scale)
+        p2 = top + d * 2.4 * scale - Vec3(0, 0, 0.4 * scale)
+        mb.add_tube([top, p1, p2], [0.38 * scale, 0.3 * scale, 0.12 * scale],
+                    rng.choice(PALM), seg=6)
     t = mb.node(ink=0.06)
     t.reparentTo(parent)
     return t
@@ -456,25 +394,23 @@ def setup_lighting(render):
 
 
 def build_environment(render):
-    """Builds the static courtyard; returns (static_root, petals)."""
+    """Builds the static Tenkaichi Budokai stage; returns (static_root, petals)."""
     root = render.attachNewNode("environment")
     build_sky(render)
     static = root.attachNewNode("static")
     build_mountains(static)
     build_ground(static)
-    build_dais(static)
-    build_main_hall(static)
-    build_pagoda(static, (-17.5, 25.0, 0))
-    build_torii(static)
+    build_stage(static)
+    build_main_hall(static)  # serves as the tournament grandstand behind the ring
     build_walls(static)
-    for sx in (-1, 1):
-        build_stone_lantern(static, (sx * 5.2, 2.2, 0))
-    for i, (pos, sc) in enumerate([((-10, 4, 0), 1.15), ((10.5, 3, 0), 1.2), ((-13.5, 13, 0), 1.0),
-                                   ((14, 12, 0), 1.05), ((-12.5, -6, 0), 1.1), ((12.5, -7, 0), 1.0)]):
-        build_sakura(static, pos, sc, seed=i)
-    for i, (pos, sc) in enumerate([((20, 22, 0), 1.3), ((-21, 14, 0), 1.2), ((18.5, -2, 0), 1.0),
-                                   ((-8.5, 27, 0), 1.1), ((9, 28, 0), 1.2)]):
-        build_pine(static, pos, sc, seed=10 + i)
+    build_banners(static)
+    for sx in (-1, 1):  # demon masks mounted on the wall flanking the gate
+        build_demon_mask(static, (sx * 6.5, 10.8, 2.8), 1.3)
+    for i, (pos, sc) in enumerate([((-10, 4, 0), 1.15), ((10.5, 3, 0), 1.2),
+                                   ((-13.5, 13, 0), 1.0), ((14, 12, 0), 1.05),
+                                   ((-12.5, -6, 0), 1.1), ((12.5, -7, 0), 1.0),
+                                   ((-18, 24, 0), 1.2), ((20, 22, 0), 1.2)]):
+        build_palm(static, pos, sc, seed=i)
     static.flattenStrong()
     petals = Petals(root)
     return root, petals
@@ -490,7 +426,7 @@ class Monk:
     ``root`` sits on the cushion; ``float_np`` is what rises when levitating.
     """
 
-    SIT_Z = 0.78
+    SIT_Z = 0.42
 
     def __init__(self, parent: NodePath):
         self.root = parent.attachNewNode("monk_root")
@@ -601,7 +537,7 @@ class Monk:
         cm.setFrame(-1, 1, -1, 1)
         self.shadow = parent.attachNewNode(cm.generate())
         self.shadow.setP(-90)
-        self.shadow.setPos(0, 0, 0.84)
+        self.shadow.setPos(0, 0, 0.48)
         self.shadow.setTexture(tex)
         self.shadow.setTransparency(TransparencyAttrib.MAlpha)
         self.shadow.setColor(0.15, 0.05, 0.1, 0.55)
@@ -620,19 +556,8 @@ class Monk:
         _glow_mode(self.under_glow)
         self.under_core = _add_glow(self.float_np, (0, -0.4, 0.05), 0.9, (1.0, 0.85, 0.5, 0.0))
 
-        # aura behind the monk and a halo behind the head
+        # aura behind the monk
         self.aura = _add_glow(self.float_np, (0, 0.3, 1.3), 3.0, (1.0, 0.8, 0.4, 0.0))
-        hb = MeshBuilder("halo")
-        pts = [(0.85 * math.cos(2 * math.pi * i / 40), 0.0, 0.85 * math.sin(2 * math.pi * i / 40))
-               for i in range(41)]
-        hb.add_tube(pts, 0.05, (1.0, 0.85, 0.45, 1), seg=8, round_ends=False)
-        self.halo = hb.node()
-        self.halo.reparentTo(self.head)
-        self.halo.setPos(0, 0.45, 0.1)
-        self.halo.setTransparency(TransparencyAttrib.MAlpha)
-        self.halo.setLightOff(1)
-        self.halo.setShaderOff(1)
-        self.halo.setAlphaScale(0.0)
 
         # ground ripple rings and rising light motes
         self.ripples = []
@@ -641,7 +566,7 @@ class Monk:
             rb.add_annulus((0, 0, 0), 0.92, 1.0, (1.0, 0.85, 0.5, 1), seg=64)
             r = rb.node()
             r.reparentTo(parent)
-            r.setPos(0, 0, 0.47 + 0.01 * k)
+            r.setPos(0, 0, 0.05 + 0.01 * k)
             _glow_mode(r)
             r.setTwoSided(True)
             self.ripples.append((r, k / 3))
@@ -677,7 +602,6 @@ class Monk:
         glow = min(1.0, h / 2.0)
         self.aura.setColor(1.0, 0.8, 0.45, 0.15 + 0.55 * glow * level)
         self.aura.setScale(2.4 + 1.2 * glow + 0.1 * math.sin(t * 2))
-        self.halo.setAlphaScale(min(1.0, glow * 1.4))
         lift = min(1.0, h / 1.2)
         self.under_glow.setColor(1.0, 0.78, 0.4, 0.85 * lift)
         self.under_glow.setScale(1.3 + 0.9 * lift + 0.06 * math.sin(t * 3.1))

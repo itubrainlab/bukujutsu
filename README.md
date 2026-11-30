@@ -1,9 +1,11 @@
 # Bukujutsu 🧘
 
 A relaxation neurofeedback game for the **g.tec Unicorn** headset, built with
-**Panda3D** and **gPype**. A cartoon monk sits in lotus pose in a Japanese temple
-courtyard. The more relaxed you are, the higher he floats. Keep him in the air
-for **30 seconds in a row** within the **2-minute** session to reach enlightenment.
+**Panda3D** and **gPype**. A cartoon fighter modelled on Tien Shinhan (bald,
+three-eyed, green gi, red sash) sits in lotus pose on a Tenkaichi Budokai-style
+fighting stage. The more relaxed you are, the higher he floats. Keep him in the
+air for **30 seconds in a row** within the **2-minute** session to reach
+enlightenment.
 
 ## Main menu
 
@@ -133,7 +135,9 @@ selection are in `eeg.py`.
 * `bukujutsu.py`: game, main menu, options, scenes/state machine, HUD
 * `montage.py`: head montage widget for the signal check
 * `eeg.py`: gPype pipeline, Unicorn discovery, simulator, signal quality, alpha/beta feature, calibration
-* `world.py`: procedural temple courtyard (hall, torii, pagoda, lanterns, sakura, petals) and the monk
+* `world.py`: procedural Tenkaichi Budokai arena (tiled fighting stage with
+  start lines, grandstand, kanji banners, demon masks, palm trees, drifting
+  petals) and the Tien-style monk
 * `geometry.py`: mesh builder with cartoon outlines (inverted hull); no external assets
 * `packaging/`: Mac app build (`build_mac_app.sh`, PyInstaller spec, icon renderer, bundled Panda3D config)
 
