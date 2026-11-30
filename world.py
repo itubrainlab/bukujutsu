@@ -1,4 +1,6 @@
-"""Procedural Japanese temple courtyard and the cartoon monk."""
+"""Procedural Japanese temple courtyard and a cartoon monk modelled on
+Tien Shinhan: bald, three-eyed, bare-chested, in green gi trousers with a
+red sash (two arms only)."""
 from __future__ import annotations
 
 import math
@@ -26,14 +28,12 @@ SAND = hexcol("#cdb98f")
 SAND_DARK = hexcol("#bba57a")
 SAKURA = [hexcol("#f7c6d9"), hexcol("#f4b0c8"), hexcol("#fbd9e5"), hexcol("#ec9fbd")]
 PINE = [hexcol("#2f5a3a"), hexcol("#3a6b45"), hexcol("#28503a")]
-# the monk's training outfit
-GI_TOP = hexcol("#34467a")        # sleeveless indigo top
-GI_TOP_DARK = hexcol("#222f55")
-TROUSERS = hexcol("#5f5a6b")      # loose slate-grey trousers
-SASH = hexcol("#ee8a2c")          # wide saffron sash
-SASH_DARK = hexcol("#c76a1f")
-HEADBAND = hexcol("#c8402e")      # vermilion cloth headband
-WRAP = hexcol("#efe6d2")          # wrist wraps
+# the monk's training outfit (Tien's: bare chest, green gi, red sash)
+TROUSERS = hexcol("#3f8f3e")      # loose green gi trousers
+SASH = hexcol("#c8102e")          # wide red sash
+SASH_DARK = hexcol("#9a0c22")
+WRAP = hexcol("#2f7d38")          # green wrist wraps (red trim below)
+WRAP_TRIM = hexcol("#d02a24")     # red band at the end of each wrap
 SKIN = hexcol("#f5cba0")
 INK = hexcol("#3b2418")
 
@@ -484,7 +484,8 @@ def build_environment(render):
 # The monk
 # ---------------------------------------------------------------------------
 class Monk:
-    """A sturdy cartoon martial-arts monk sitting in lotus pose.
+    """A sturdy cartoon fighter modelled on Tien Shinhan: bald, three-eyed
+    and bare-chested, sitting in lotus pose (two arms only).
 
     ``root`` sits on the cushion; ``float_np`` is what rises when levitating.
     """
@@ -514,15 +515,19 @@ class Monk:
         # bare feet resting on the opposite thighs
         mb.add_sphere((0.62, -0.8, 0.6), (0.24, 0.14, 0.12), SKIN, seg=12, rings=8, hpr=(25, 0, 0))
         mb.add_sphere((-0.62, -0.74, 0.68), (0.24, 0.14, 0.12), SKIN, seg=12, rings=8, hpr=(-25, 0, 0))
-        # stocky torso in the sleeveless top, wider at the shoulders
-        mb.add_sphere((0, 0.05, 1.12), (0.86, 0.62, 0.8), GI_TOP, seg=28, rings=16)
-        mb.add_sphere((0, 0.06, 1.5), (0.98, 0.56, 0.34), GI_TOP, seg=28, rings=12)
-        # crossed-collar neckline: a V of skin framed by darker lapels
-        mb.add_sphere((0, -0.47, 1.6), (0.17, 0.12, 0.26), SKIN, seg=14, rings=10)
+        # bare, stocky torso, wider at the shoulders
+        mb.add_sphere((0, 0.05, 1.12), (0.86, 0.62, 0.8), SKIN, seg=28, rings=16)
+        mb.add_sphere((0, 0.06, 1.5), (0.98, 0.56, 0.34), SKIN, seg=28, rings=12)
+        # pectorals
         for sx in (-1, 1):
-            mb.add_tube([(sx * 0.26, -0.4, 1.86), (sx * 0.12, -0.55, 1.55), (sx * 0.01, -0.6, 1.3)],
-                        0.055, GI_TOP_DARK, seg=8)
-        # wide saffron sash wrapped around the waist, knotted at the front
+            mb.add_sphere((sx * 0.37, -0.5, 1.5), (0.29, 0.15, 0.21), shade(SKIN, 1.03),
+                          seg=14, rings=9, hpr=(sx * 6, 0, 0))
+        # six-pack: two columns of small bumps down the belly
+        for k, z in enumerate((1.28, 1.12, 0.96)):
+            for sx in (-1, 1):
+                mb.add_sphere((sx * 0.17, -0.56 - (0.02 if k == 1 else 0), z),
+                              (0.1, 0.07, 0.06), shade(SKIN, 1.02), seg=10, rings=7)
+        # wide red sash wrapped around the waist, knotted at the front
         band = []
         for i in range(33):
             a = 2 * math.pi * i / 32
@@ -538,15 +543,17 @@ class Monk:
                     SASH_DARK, seg=8)
         # thick neck
         mb.add_cylinder((0, 0, 1.72), 0.27, 0.24, 0.38, SKIN, seg=14, caps=False)
-        # bare, muscular arms; hands resting on the knees in dhyana pose
+        # two bare, muscular arms; hands resting on the knees in dhyana pose
         for sx in (-1, 1):
-            mb.add_sphere((sx * 0.88, 0.06, 1.56), (0.3, 0.3, 0.28), SKIN, seg=16, rings=10)   # shoulder
-            mb.add_tube([(sx * 0.92, 0.04, 1.5), (sx * 1.06, -0.04, 1.12), (sx * 0.94, -0.33, 0.8)],
-                        [0.27, 0.28, 0.22], SKIN, seg=14)                                    # upper arm
-            mb.add_sphere((sx * 1.04, -0.12, 1.2), (0.2, 0.2, 0.24), shade(SKIN, 1.02), seg=12, rings=8)
-            mb.add_tube([(sx * 0.94, -0.33, 0.8), (sx * 0.5, -0.72, 0.72)], [0.22, 0.17], SKIN, seg=12)
+            mb.add_sphere((sx * 0.9, 0.06, 1.56), (0.37, 0.34, 0.32), SKIN, seg=16, rings=10)   # shoulder
+            mb.add_tube([(sx * 0.95, 0.04, 1.5), (sx * 1.08, -0.04, 1.12), (sx * 0.94, -0.33, 0.8)],
+                        [0.32, 0.34, 0.25], SKIN, seg=14)                                    # upper arm
+            mb.add_sphere((sx * 1.06, -0.12, 1.2), (0.23, 0.23, 0.27), shade(SKIN, 1.02), seg=12, rings=8)
+            mb.add_tube([(sx * 0.94, -0.33, 0.8), (sx * 0.5, -0.72, 0.72)], [0.25, 0.19], SKIN, seg=12)
             mb.add_tube([(sx * 0.62, -0.62, 0.74), (sx * 0.52, -0.71, 0.72)], 0.185, WRAP, seg=12,
                         round_ends=False)                                                  # wrist wrap
+            mb.add_tube([(sx * 0.575, -0.665, 0.735), (sx * 0.545, -0.695, 0.725)], 0.192,
+                        WRAP_TRIM, seg=12, round_ends=False)                               # red trim
         mb.add_sphere((0.18, -0.85, 0.75), (0.22, 0.17, 0.11), SKIN, seg=12, rings=8)
         mb.add_sphere((-0.18, -0.85, 0.8), (0.22, 0.17, 0.11), SKIN, seg=12, rings=8)
         mb.add_tube([(-0.05, -0.98, 0.84), (0.0, -1.01, 0.92), (0.05, -0.98, 0.84)], 0.05, SKIN, seg=6)
@@ -554,6 +561,7 @@ class Monk:
 
     def _build_head(self) -> NodePath:
         mb = MeshBuilder("monk_head")
+        # bald dome
         mb.add_sphere((0, 0, 0), (0.62, 0.6, 0.62), SKIN, seg=32, rings=20)
         for sx in (-1, 1):
             mb.add_sphere((sx * 0.6, 0.02, -0.02), (0.1, 0.12, 0.18), shade(SKIN, 0.96), seg=12, rings=8)
@@ -563,14 +571,17 @@ class Monk:
                 u = -1 + i / 4
                 eye.append((sx * 0.22 + u * 0.11, -0.565 - 0.01 * (1 - u * u), -0.02 - 0.04 * (1 - u * u)))
             mb.add_tube(eye, 0.024, INK, seg=6)
-            # strong, slightly slanted brows under the headband
+            # thick black brows, slanting down toward the middle eye
             brow = []
             for i in range(7):
                 u = -1 + i / 3
-                brow.append((sx * (0.23 + u * 0.11), -0.55 + 0.01 * u * u, 0.12 + 0.025 * u))
-            mb.add_tube(brow, [0.028, 0.032, 0.036, 0.038, 0.036, 0.032, 0.028], hexcol("#4a3022"), seg=6)
+                brow.append((sx * (0.24 + u * 0.11), -0.555 + 0.012 * u * u, 0.10 + 0.035 * u))
+            mb.add_tube(brow, 0.04, INK, seg=6)
             # rosy cheeks
             mb.add_sphere((sx * 0.33, -0.47, -0.16), (0.11, 0.06, 0.07), hexcol("#f3a3a0"), seg=12, rings=8)
+        # Tien's third eye: vertical, centred in the forehead between the brows
+        mb.add_sphere((0, -0.572, 0.17), (0.045, 0.05, 0.1), (0.97, 0.96, 0.94, 1), seg=14, rings=10)
+        mb.add_tube([(0, -0.622, 0.12), (0, -0.638, 0.17), (0, -0.622, 0.22)], 0.026, INK, seg=8)
         # nose and a calm half-smile
         mb.add_sphere((0, -0.62, -0.1), (0.075, 0.06, 0.065), shade(SKIN, 0.97), seg=10, rings=8)
         smile = []
@@ -578,34 +589,10 @@ class Monk:
             u = -1 + i / 5
             smile.append((u * 0.12, -0.575 + 0.02 * u * u, -0.26 + 0.04 * u * u))
         mb.add_tube(smile, 0.022, hexcol("#9a3b32"), seg=6)
-        # headband across the forehead, knotted at the back
-        band = []
-        for i in range(41):
-            a = 2 * math.pi * i / 40
-            band.append((0.605 * math.cos(a), 0.585 * math.sin(a), 0.24 + 0.05 * math.sin(a)))
-        mb.add_tube(band, 0.065, HEADBAND, seg=8, round_ends=False)
-        mb.add_tube([(p[0] * 0.995, p[1] * 0.995, p[2] + 0.07) for p in band], 0.05, HEADBAND, seg=8,
-                    round_ends=False)
-        mb.add_sphere((0, 0.6, 0.32), (0.12, 0.09, 0.1), shade(HEADBAND, 0.85), seg=12, rings=8)
         # head shine
         mb.add_sphere((-0.22, -0.3, 0.47), (0.11, 0.05, 0.07), (1, 0.95, 0.88, 1), seg=10, rings=6,
                       hpr=(20, 40, 0))
-        node = mb.node(ink=0.02)
-        # the two loose ends of the headband trail behind and sway (see update)
-        self.band_tails = []
-        for side in (-1, 1):
-            tb = MeshBuilder("band_tail")
-            pts, radii = [], []
-            for i in range(9):
-                u = i / 8
-                pts.append((side * (0.03 + 0.12 * u), 0.55 * u, -0.5 * u * u))
-                radii.append(0.055 - 0.02 * u)
-            tb.add_tube(pts, radii, HEADBAND if side > 0 else shade(HEADBAND, 0.9), seg=8)
-            tail = tb.node(ink=0.015)
-            tail.reparentTo(node)
-            tail.setPos(side * 0.04, 0.64, 0.32)
-            self.band_tails.append((tail, side))
-        return node
+        return mb.node(ink=0.02)
 
     def _build_effects(self, parent):
         tex = radial_texture(128, power=1.8)
@@ -697,11 +684,6 @@ class Monk:
         self.under_core.setColor(1.0, 0.88, 0.55, 0.6 * lift)
         self.under_core.setScale(0.8 + 0.5 * lift + 0.05 * math.sin(t * 4.3))
 
-        # headband tails: a lazy sway at rest, streaming out and flapping in the air
-        for tail, side in self.band_tails:
-            flap = math.sin(t * (2.2 + 2.0 * lift) + (0.0 if side > 0 else 1.3))
-            tail.setH(side * (12 + 6 * lift) + (5 + 10 * lift) * flap)
-            tail.setP(-10 - 22 * lift + (4 + 8 * lift) * math.sin(t * 3.7 + side))
         g = 0.9 * glow
         self.light.setColor((g, g * 0.8, g * 0.45, 1))
 
