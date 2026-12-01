@@ -1,11 +1,6 @@
 # BukuJutsu 🧘
 
-A relaxation neurofeedback game for the **g.tec Unicorn** headset, built with
-**Panda3D** and **gPype**. A cartoon fighter modelled on Tien Shinhan (bald,
-three-eyed, green gi, red sash) sits in lotus pose on a Tenkaichi Budokai-style
-fighting stage. The more relaxed you are, the higher he floats. Keep him in the
-air for **30 seconds in a row** within the **2-minute** session to reach
-enlightenment.
+A relaxation neurofeedback game for the **g.tec Unicorn** headset, built with **Panda3D** and **gPype**. A cartoon fighter modelled on sits in lotus pose on a stage. The more relaxed you are, the higher he floats. Keep him in the air for **30 seconds in a row** within the **2-minute** session to reach enlightenment.
 
 ## Main menu
 
