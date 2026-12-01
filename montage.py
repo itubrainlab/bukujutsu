@@ -14,7 +14,7 @@ from direct.gui.DirectGui import DirectFrame
 from direct.gui.OnscreenImage import OnscreenImage
 from direct.gui.OnscreenText import OnscreenText
 
-from eeg import PTP_FAIR_UV, PTP_GOOD_UV, UNICORN_CHANNELS, quality_level
+from eeg import BANDPASS_HZ, PTP_FAIR_UV, PTP_GOOD_UV, UNICORN_CHANNELS, quality_level
 
 
 def _polar(radius, angle_from_nose_deg):
@@ -100,7 +100,7 @@ class HeadMontage:
             d.setColor(*COLORS[lvl])
             OnscreenText(parent=self.root, text=label, pos=(lx + 0.04, ly), scale=0.036,
                          fg=LINE, align=TextNode.ALeft, font=font, mayChange=False)
-        self.caption = OnscreenText(parent=self.root, text="peak-to-peak, last 2 s, 1–40 Hz",
+        self.caption = OnscreenText(parent=self.root, text=f"peak-to-peak, last 2 s, {BANDPASS_HZ[0]:.0f}–{BANDPASS_HZ[1]:.0f} Hz",
                                     pos=(0, ly - 0.07), scale=0.03, fg=(1, 0.9, 0.75, 0.85),
                                     font=font, mayChange=False)
 

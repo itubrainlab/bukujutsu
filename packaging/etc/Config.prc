@@ -1,4 +1,4 @@
-# Panda3D configuration bundled into Bukujutsu.app.
+# Panda3D configuration bundled into Buku-Jutsu.app.
 # bukujutsu.py sets everything else (window, multisampling, plugin-path) at start-up.
 load-display pandagl
 notify-level warning

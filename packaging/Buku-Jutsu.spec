@@ -1,8 +1,8 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for Bukujutsu.app (macOS, Apple silicon).
+"""PyInstaller spec for Buku-Jutsu.app (macOS, Apple silicon).
 
 Build with packaging/build_mac_app.sh, or:
-    venv/bin/pyinstaller --noconfirm --clean packaging/Bukujutsu.spec
+    venv/bin/pyinstaller --noconfirm --clean packaging/Buku-Jutsu.spec
 
 gPype and the g.tec driver packages bring their own PyInstaller hooks
 (registered through the ``pyinstaller40`` entry point), so they need
@@ -15,7 +15,7 @@ import panda3d
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 P3D = os.path.dirname(panda3d.__file__)
-APP_NAME = "Bukujutsu"
+APP_NAME = "Buku-Jutsu"
 VERSION = "1.0.0"
 
 a = Analysis(
@@ -66,8 +66,8 @@ coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name=APP_NAME)
 app = BUNDLE(
     coll,
     name=f"{APP_NAME}.app",
-    icon=os.path.join(SPECPATH, "Bukujutsu.icns"),
-    bundle_identifier="com.brainlab.bukujutsu",
+    icon=os.path.join(SPECPATH, "Buku-Jutsu.icns"),
+    bundle_identifier="com.brainlab.buku-jutsu",
     version=VERSION,
     info_plist={
         "CFBundleName": APP_NAME,
@@ -80,7 +80,7 @@ app = BUNDLE(
         # Without this key macOS kills the app the moment it touches Bluetooth;
         # with it, macOS asks the user once and remembers the answer.
         "NSBluetoothAlwaysUsageDescription":
-            "Bukujutsu connects to your g.tec Unicorn EEG headset over Bluetooth "
+            "Buku-Jutsu connects to your g.tec Unicorn EEG headset over Bluetooth "
             "to measure how relaxed you are.",
         "NSHumanReadableCopyright": "brAIn lab",
     },

@@ -1,11 +1,11 @@
-"""Bukujutsu - a relaxation neurofeedback game for the g.tec Unicorn.
+"""Buku-Jutsu - a relaxation neurofeedback game for the g.tec Unicorn.
 
 The more relaxed you are (posterior alpha power over beta power), the higher
 the monk floats. Keep him in the air for 30 consecutive seconds within the
 two-minute session to win.
 
 Main menu:
-    Start Levitating   signal check -> calibration -> 2-minute session
+    Start Training     signal check -> calibration -> 2-minute session
     Check EEG Signal   head montage with peak-to-peak quality per electrode
     Options            choose the headset: a Unicorn in range or the simulator
 
@@ -41,9 +41,9 @@ if __name__ == "__main__" and sys.argv[1:2] == ["--discover-unicorns"]:
 from panda3d.core import (Filename, KeyboardButton, LightRampAttrib, TextNode,
                           TransparencyAttrib, loadPrcFileData)
 
-from eeg import Calibration, EEGController, FS, list_unicorns
+from eeg import BANDPASS_HZ, Calibration, EEGController, FS, list_unicorns
 
-GAME_NAME = "Bukujutsu"
+GAME_NAME = "Buku-Jutsu"
 
 # ---------------------------------------------------------------------------
 # Game parameters
@@ -65,6 +65,8 @@ def parse_args():
     p.add_argument("--serial", help="preselect a Unicorn by serial number")
     p.add_argument("--notch", type=float, default=50.0, help="mains notch frequency, 50 or 60 Hz")
     p.add_argument("--fullscreen", action="store_true", help="run fullscreen")
+    p.add_argument("--ssaa", type=int, default=2, choices=[1, 2, 3],
+                   help="render the 3D scene at N times the window resolution (1 = off)")
     # developer helpers
     p.add_argument("--fast", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--autopilot", choices=["win", "lose"], help=argparse.SUPPRESS)
@@ -75,7 +77,7 @@ def parse_args():
 
 
 ARGS = parse_args() if __name__ == "__main__" else argparse.Namespace(
-    sim=False, offline_sim=False, serial=None, notch=50.0, fullscreen=False,
+    sim=False, offline_sim=False, serial=None, notch=50.0, fullscreen=False, ssaa=2,
     fast=False, autopilot=None, screenshots=None, no_scan=False)
 
 if ARGS.fast:
@@ -90,7 +92,7 @@ loadPrcFileData("", "textures-power-2 none")
 loadPrcFileData("", "notify-level-display error")
 loadPrcFileData("", "audio-library-name null")
 if getattr(sys, "frozen", False):
-    # Bukujutsu.app: Panda3D's Config.prc is not bundled, so point it at the
+    # Buku-Jutsu.app: Panda3D's Config.prc is not bundled, so point it at the
     # display plugin that the PyInstaller spec copies next to the panda3d package
     _p3d = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(sys.executable)), "panda3d")
     loadPrcFileData("", f"plugin-path {Filename.fromOsSpecific(_p3d).getFullpath()}")
@@ -101,6 +103,7 @@ from direct.gui.OnscreenImage import OnscreenImage  # noqa: E402
 from direct.gui.OnscreenText import OnscreenText  # noqa: E402
 from direct.showbase.ShowBase import ShowBase  # noqa: E402
 
+import supersample  # noqa: E402
 from geometry import radial_texture  # noqa: E402
 from montage import HeadMontage  # noqa: E402
 from world import Monk, build_environment, setup_lighting  # noqa: E402
@@ -220,7 +223,7 @@ class Menu:
         self.root.removeNode()
 
 
-class BukujutsuGame(ShowBase):
+class BukuJutsuGame(ShowBase):
     def __init__(self, args):
         ShowBase.__init__(self)
         self.args = args
@@ -258,6 +261,8 @@ class BukujutsuGame(ShowBase):
         self.render.setAttrib(LightRampAttrib.makeDoubleThreshold(0.12, 0.55, 0.55, 1.0))
         self.camLens.setFov(60)
         self.camLens.setNearFar(0.5, 1000)
+        # supersampling: thin outlines and lattices otherwise shimmer as the camera drifts
+        self.ssaa = supersample.enable(self, args.ssaa)
 
         self._build_hud()
 
@@ -350,10 +355,60 @@ class BukujutsuGame(ShowBase):
         # signal-quality head montage (left of the monk)
         self.montage = HeadMontage(self.a2dLeftCenter, self.font, pos=(0.78, 0.1), radius=0.47)
 
+        self._build_about()
+
         # status line: which headset is active
         self.sim_badge = self._text(self.a2dTopCenter, (0, -0.05), 0.035, fg=(1, 0.9, 0.6, 0.9))
 
-    def _hud_visibility(self, play=False, calm=False, cal=False, orb=False, montage=False, panel=True):
+    def _build_about(self):
+        """About page: what the game does, how relaxation is detected, credits."""
+        self.about = self.aspect2d.attachNewNode("about")
+        DirectFrame(parent=self.about, frameColor=PANEL, frameSize=(-1.42, 1.42, -0.44, 0.64))
+        cols = [
+            (-1.34, "What it does", (
+                "Start Training\n"
+                "A quick signal check, then a 40-second calibration: 20 s of mental "
+                "sums (focus) and 20 s of slow breathing (relax). Then a "
+                f"{SESSION_S / 60:.0f}-minute session: keep the monk in the air for "
+                f"{WIN_STREAK_S:.0f} seconds in a row to win.\n\n"
+                "Check EEG Signal\n"
+                "Signal quality of the 8 Unicorn electrodes on a head map, measured "
+                "as the peak-to-peak amplitude over the last 2 s: green up to 100 µV, "
+                "yellow up to 200 µV, red above.\n\n"
+                "Options\n"
+                "Pick a Unicorn found over Bluetooth, or the simulated headset "
+                "(hold SPACE to relax).")),
+            (0.06, "How relaxation is detected", (
+                "1.  The g.tec Unicorn streams 8 EEG channels at 250 Hz through gPype, "
+                f"cleaned by a mains notch and a {BANDPASS_HZ[0]:.0f}-{BANDPASS_HZ[1]:.0f} Hz "
+                "band-pass filter.\n"
+                "2.  Four times a second, the last 2 s from the back of the head "
+                "(Pz, PO7, Oz, PO8) go through a Welch power spectrum.\n"
+                "3.  Relaxation index = log10 of alpha power (8-12 Hz) over beta power "
+                "(13-30 Hz), the median over the clean channels. Alpha grows when the "
+                "mind settles; beta grows with concentration.\n"
+                "4.  Calibration maps your own focus and relax medians onto a 0-1 "
+                "calm level, so the scale fits your brain.\n"
+                "5.  The level is smoothed over about 1 s. The monk lifts off above "
+                f"{LIFT_ON:.1f} and lands below {LIFT_OFF:.1f}. Noisy stretches "
+                "(red channels, e.g. blinks or jaw clenching) are skipped.")),
+        ]
+        for x, heading, body in cols:
+            OnscreenText(parent=self.about, text=heading, pos=(x, 0.53), scale=0.05, fg=GOLDEN,
+                         shadow=SHADOW, align=TextNode.ALeft, font=self.font, mayChange=False)
+            OnscreenText(parent=self.about, text=body, pos=(x, 0.44), scale=0.034, fg=CREAM,
+                         shadow=SHADOW, align=TextNode.ALeft, font=self.font, wordwrap=37,
+                         mayChange=False)
+        DirectFrame(parent=self.about, frameColor=(1, 0.9, 0.75, 0.25),
+                    frameSize=(-1.34, 1.34, -0.305, -0.302))
+        OnscreenText(parent=self.about,
+                     text="The characters and settings are inspired by the work of Akira Toriyama",
+                     pos=(0, -0.375), scale=0.03, fg=(0.85, 0.77, 0.66, 0.95), shadow=SHADOW,
+                     font=self.font, mayChange=False)
+        self.about.hide()
+
+    def _hud_visibility(self, play=False, calm=False, cal=False, orb=False, montage=False, panel=True,
+                        about=False):
         for w in (self.timer, self.timer_label, self.streak_text, self.streak_label, self.best_text):
             w.show() if play else w.hide()
         self.streak_bar.show() if play else self.streak_bar.hide()
@@ -365,6 +420,7 @@ class BukujutsuGame(ShowBase):
         for w in (self.orb, self.orb_text, self.orb_bg):
             w.show() if orb else w.hide()
         self.montage.show() if montage else self.montage.hide()
+        self.about.show() if about else self.about.hide()
         self.panel.show() if panel else self.panel.hide()
 
     def _say(self, title="", subtitle="", info="", hint="", big=""):
@@ -375,7 +431,7 @@ class BukujutsuGame(ShowBase):
         self.big.setText(big)
 
     def _update_badge(self):
-        in_session = self.state not in ("menu", "options")
+        in_session = self.state not in ("menu", "options", "about")
         if in_session and self.headset.simulated:
             self.sim_badge.setText("SIMULATED HEADSET  ·  hold SPACE to relax")
         else:
@@ -427,14 +483,15 @@ class BukujutsuGame(ShowBase):
     # -- main menu -----------------------------------------------------------
     def enter_menu(self):
         self._hud_visibility()
-        self._say(GAME_NAME, "the art of floating  ·  a relaxation game for the brAIn lab",
+        self._say(GAME_NAME, "the art of floating  ·  an EEG relaxation game by brAIn lab",
                   f"Headset: {self.headset.label}",
                   "UP / DOWN select   ·   ENTER confirm   ·   ESC quit")
         self.menu = Menu(self.a2dLeftCenter, self.font, [
-            ("Start Levitating", self.on_start),
+            ("Start Training", self.on_start),
             ("Check EEG Signal", self.on_check_signal),
             ("Options", lambda: self.set_state("options")),
-        ], pos=(0.62, 0.15), width=0.82, selected=self.menu_selection["menu"])
+            ("About", lambda: self.set_state("about")),
+        ], pos=(0.62, 0.22), width=0.82, selected=self.menu_selection["menu"])
 
     def update_menu(self, dt):
         pass
@@ -454,6 +511,15 @@ class BukujutsuGame(ShowBase):
         else:
             self.connect_next = target
             self.set_state("connect")
+
+    # -- about -----------------------------------------------------------------
+    def enter_about(self):
+        self._hud_visibility(about=True)
+        self._say(f"About {GAME_NAME}", "the art of floating", "",
+                  "ENTER or ESC back to the menu")
+
+    def update_about(self, dt):
+        pass
 
     # -- options ---------------------------------------------------------------
     def enter_options(self):
@@ -711,6 +777,8 @@ class BukujutsuGame(ShowBase):
             self.menu.activate()
         elif self.state == "montage":
             self.set_state("menu" if self.montage_purpose == "check" else "cal_focus")
+        elif self.state == "about":
+            self.set_state("menu")
         elif self.state in ("cal_done", "win", "end"):
             self.set_state("countdown")
 
@@ -829,7 +897,7 @@ class BukujutsuGame(ShowBase):
 
 
 def main():
-    game = BukujutsuGame(ARGS)
+    game = BukuJutsuGame(ARGS)
     game.run()
 
 

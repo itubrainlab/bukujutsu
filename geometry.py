@@ -61,6 +61,40 @@ class MeshBuilder:
         self._nrm.append(n)
         return len(self._pos) - 1
 
+    def _hull_offsets(self):
+        """Per-vertex push directions for the outline hull.
+
+        Vertices at the same position (a box corner has three, one per
+        face) share one mitred direction, so the hull stays a closed shell.
+        Pushing each copy along its own face normal instead tears the hull
+        into loose slivers at every edge, and those slivers shimmer and
+        z-fight with neighbouring faces as the camera moves.
+        """
+        groups = {}
+        for i, p in enumerate(self._pos):
+            groups.setdefault((round(p.x, 4), round(p.y, 4), round(p.z, 4)), []).append(i)
+        out = [Vec3(0, 0, 0)] * len(self._pos)
+        for idx in groups.values():
+            normals = []
+            for i in idx:  # distinct face normals only, so a flat face isn't over-weighted
+                n = self._nrm[i]
+                if n.lengthSquared() > 0 and all((n - m).lengthSquared() > 1e-6 for m in normals):
+                    normals.append(n)
+            if not normals:
+                continue
+            d = Vec3(0, 0, 0)
+            for n in normals:
+                d += n
+            if d.lengthSquared() < 1e-8:
+                d = Vec3(normals[0])
+            d.normalize()
+            # mitre: stretch so every adjacent face moves out by the full ink width
+            k = min(d.dot(n) for n in normals)
+            d *= 1.0 / max(k, 0.35)
+            for i in idx:
+                out[i] = d
+        return out
+
     def tri(self, a: int, b: int, c: int):
         """Add a triangle, flipping it if needed so it faces its normals."""
         pa, pb, pc = self._pos[a], self._pos[b], self._pos[c]
@@ -91,8 +125,8 @@ class MeshBuilder:
         if ink > 0 and self._tri_list:
             hull = GeomVertexData(self.name + "_ink", GeomVertexFormat.getV3(), Geom.UHStatic)
             vw = GeomVertexWriter(hull, "vertex")
-            for p, n in zip(self._pos, self._nrm):
-                vw.addData3(p + n * ink)
+            for p, d in zip(self._pos, self._hull_offsets()):
+                vw.addData3(p + d * ink)
             tris = GeomTriangles(Geom.UHStatic)
             for a, b, c in self._tri_list:
                 tris.addVertices(a, c, b)

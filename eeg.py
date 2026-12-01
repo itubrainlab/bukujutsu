@@ -3,7 +3,7 @@
 Signal chain, built with g.tec's gPype:
 
     gp.HybridBlack (Unicorn) ────────────────┐
-                                             ├─> gp.Bandstop 48-52 Hz ─> gp.Bandpass 1-40 Hz ─> RingBufferSink
+                                             ├─> gp.Bandstop 48-52 Hz ─> gp.Bandpass 2-40 Hz ─> RingBufferSink
     gp.Generator (noise) ─> RelaxModulator ──┘        (--sim: simulated headset, still through gPype)
 
 The game thread pulls the last two seconds out of the ring buffer a few
@@ -35,10 +35,17 @@ UNICORN_CHANNELS = ["Fz", "C3", "Cz", "C4", "Pz", "PO7", "Oz", "PO8"]
 POSTERIOR = [4, 5, 6, 7]  # Pz, PO7, Oz, PO8: where alpha is strongest
 ALPHA_BAND = (8.0, 12.0)
 BETA_BAND = (13.0, 30.0)
+# Band-pass applied to the raw EEG. 2 Hz removes drift and much of the slow
+# blink/movement energy. The upper cutoff sits well above the top of the beta
+# band (30 Hz): a cutoff is where the filter already attenuates (-3 dB), so the
+# bands we measure must lie inside the passband, not on its edge. With gPype's
+# order-2 Butterworth, 40 Hz keeps ~96 % of beta power (30 Hz would keep ~84 %
+# and under-weight 25-30 Hz). Mains hum is removed by the separate notch.
+BANDPASS_HZ = (2.0, 40.0)
 NOTCH_HZ = 50.0  # mains frequency (use 60 in the Americas)
 UDP_PORT = 56000  # only used if gPype rejects the custom sink node
 
-# Signal quality: peak-to-peak amplitude of the filtered signal (1-40 Hz)
+# Signal quality: peak-to-peak amplitude of the filtered signal (BANDPASS_HZ)
 # over the last QUALITY_WINDOW_S seconds.
 QUALITY_WINDOW_S = 2.0
 PTP_GOOD_UV = 100.0  # green: <= 100 uV
@@ -222,11 +229,11 @@ class _UDPReceiver:
                 self.ring.push(frame.reshape(-1, N_CH))
 
 
-FROZEN = bool(getattr(sys, "frozen", False))   # running inside the packaged Bukujutsu.app
+FROZEN = bool(getattr(sys, "frozen", False))   # running inside the packaged Buku-Jutsu.app
 
 BLUETOOTH_BLOCKED = (
-    "macOS blocked Bluetooth. Allow it for Bukujutsu in System Settings > Privacy & Security > "
-    "Bluetooth, then restart Bukujutsu." if FROZEN else
+    "macOS blocked Bluetooth. Allow it for Buku-Jutsu in System Settings > Privacy & Security > "
+    "Bluetooth, then restart Buku-Jutsu." if FROZEN else
     "macOS blocked Bluetooth. Allow it for the app you start the game from (e.g. VS Code) in "
     "System Settings > Privacy & Security > Bluetooth, then restart that app.")
 
@@ -287,7 +294,7 @@ class _OfflineSimulator:
         self.ring, self.model = ring, model
         self._sos = np.vstack([
             butter(4, [notch_hz - 2, notch_hz + 2], btype="bandstop", fs=FS, output="sos"),
-            butter(4, [1.0, 40.0], btype="bandpass", fs=FS, output="sos"),
+            butter(4, list(BANDPASS_HZ), btype="bandpass", fs=FS, output="sos"),
         ])
         self._zi = np.zeros((self._sos.shape[0], 2, N_CH))
         self._running = False
@@ -399,7 +406,7 @@ class EEGController:
         else:  # gPype 3.x
             src = gp.BCICore8(serial=self.serial, channel_count=N_CH)
         notch = gp.Bandstop(f_lo=self.notch_hz - 2, f_hi=self.notch_hz + 2)
-        band = gp.Bandpass(f_lo=1.0, f_hi=40.0)
+        band = gp.Bandpass(f_lo=BANDPASS_HZ[0], f_hi=BANDPASS_HZ[1])
         try:
             sink = RingBufferSink(ring=self.ring)
         except Exception as exc:  # noqa: BLE001

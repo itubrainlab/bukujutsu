@@ -525,9 +525,6 @@ class Monk:
             u = -1 + i / 5
             smile.append((u * 0.12, -0.575 + 0.02 * u * u, -0.26 + 0.04 * u * u))
         mb.add_tube(smile, 0.022, hexcol("#9a3b32"), seg=6)
-        # head shine
-        mb.add_sphere((-0.22, -0.3, 0.47), (0.11, 0.05, 0.07), (1, 0.95, 0.88, 1), seg=10, rings=6,
-                      hpr=(20, 40, 0))
         return mb.node(ink=0.02)
 
     def _build_effects(self, parent):

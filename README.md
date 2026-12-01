@@ -1,4 +1,4 @@
-# Bukujutsu 🧘
+# Buku-Jutsu 🧘
 
 A relaxation neurofeedback game for the **g.tec Unicorn** headset, built with
 **Panda3D** and **gPype**. A cartoon fighter modelled on Tien Shinhan (bald,
@@ -11,11 +11,12 @@ enlightenment.
 
 | Option | What it does |
 |---|---|
-| **Start Levitating** | signal check → calibration (focus, relax) → 2-minute session |
+| **Start Training** | signal check → calibration (focus, relax) → 2-minute session |
 | **Check EEG Signal** | top-down head montage of the 8 Unicorn electrodes, colour-coded by signal quality |
 | **Options** | choose the headset: a Unicorn found over Bluetooth (or auto-detect), or the simulated headset |
+| **About** | what the game does, how relaxation is detected, and credits |
 
-**Signal quality** is the peak-to-peak amplitude of the filtered signal (1–40 Hz,
+**Signal quality** is the peak-to-peak amplitude of the filtered signal (2–40 Hz,
 mains notch) over the last 2 s: **green ≤ 100 µV**, **yellow ≤ 200 µV**,
 **red > 200 µV**. Electrodes follow the standard Unicorn montage: Fz, C3, Cz,
 C4, Pz, PO7, Oz, PO8. Red back-of-head channels (Pz, PO7, Oz, PO8) are also
@@ -25,7 +26,7 @@ left out of the relaxation score.
 
 ```
 gp.HybridBlack (Unicorn, 8 ch @ 250 Hz)
-   └─> gp.Bandstop 48–52 Hz ─> gp.Bandpass 1–40 Hz ─> RingBufferSink (custom gp.INode)
+   └─> gp.Bandstop 48–52 Hz ─> gp.Bandpass 2–40 Hz ─> RingBufferSink (custom gp.INode)
                                                               │
 game (4×/s): Welch PSD over the last 2 s on Pz, PO7, Oz, PO8  ◄┘
              relax index = log10(alpha 8–12 Hz / beta 13–30 Hz), median over clean channels
@@ -53,10 +54,10 @@ Open this folder in VS Code; it picks up `venv/bin/python` as the interpreter
 
 | Configuration | What it does |
 |---|---|
-| Bukujutsu | starts on the main menu with the Unicorn (auto-detect) selected |
-| Bukujutsu (fullscreen) | same, fullscreen |
-| Bukujutsu (simulated headset preselected) | simulated headset through gPype, **hold SPACE to relax** |
-| Bukujutsu (offline simulator, no gPype) | simulated headset without gPype |
+| Buku-Jutsu | starts on the main menu with the Unicorn (auto-detect) selected |
+| Buku-Jutsu (fullscreen) | same, fullscreen |
+| Buku-Jutsu (simulated headset preselected) | simulated headset through gPype, **hold SPACE to relax** |
+| Buku-Jutsu (offline simulator, no gPype) | simulated headset without gPype |
 
 Or from a terminal:
 
@@ -73,15 +74,15 @@ countries, and `--fullscreen` runs fullscreen.
 
 ### Mac app
 
-Build a stand-alone `Bukujutsu.app` (Apple silicon, no Python needed to run it):
+Build a stand-alone `Buku-Jutsu.app` (Apple silicon, no Python needed to run it):
 
 ```bash
 packaging/build_mac_app.sh
 ```
 
-The app lands in `dist/Bukujutsu.app`. Drag it to `/Applications` and start it
+The app lands in `dist/Buku-Jutsu.app`. Drag it to `/Applications` and start it
 like any other app. The same command-line options work for testing, e.g.
-`dist/Bukujutsu.app/Contents/MacOS/Bukujutsu --sim`.
+`dist/Buku-Jutsu.app/Contents/MacOS/Buku-Jutsu --sim`.
 
 * **Bluetooth:** the app declares why it needs Bluetooth, so on first launch
   macOS asks once: click **Allow**. gPype checks for g.tec devices in the
@@ -90,7 +91,7 @@ like any other app. The same command-line options work for testing, e.g.
 * **Other Macs:** the build is signed ad hoc, which is enough on the Mac that
   built it. On another Mac, Gatekeeper blocks it the first time: right-click
   the app, choose **Open**, and confirm. To hand it out widely, sign it with a
-  Developer ID (`codesign_identity` in `packaging/Bukujutsu.spec`) and
+  Developer ID (`codesign_identity` in `packaging/Buku-Jutsu.spec`) and
   notarize it.
 * **Icon:** `packaging/build_mac_app.sh --icon` re-renders it from the monk model.
 

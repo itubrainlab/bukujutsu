@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Build dist/Bukujutsu.app from the project venv.
+# Build dist/Buku-Jutsu.app from the project venv.
 #   packaging/build_mac_app.sh            build the app
 #   packaging/build_mac_app.sh --icon     also re-render the icon first
 set -euo pipefail
@@ -12,7 +12,7 @@ if [[ ! -x $PY ]]; then
 fi
 $PY -m pip install --quiet -r packaging/requirements-build.txt
 
-if [[ "${1:-}" == "--icon" || ! -f packaging/Bukujutsu.icns ]]; then
+if [[ "${1:-}" == "--icon" || ! -f packaging/Buku-Jutsu.icns ]]; then
   $PY packaging/make_icon.py
 fi
 
@@ -20,16 +20,16 @@ fi
 # script (Terminal, VS Code) has no Bluetooth permission, macOS kills
 # PyInstaller with SIGABRT as it shuts down, after the app is already built.
 # So judge the build by its result, not by PyInstaller's exit status.
-rm -rf dist/Bukujutsu.app
+rm -rf dist/Buku-Jutsu.app
 $PY -m PyInstaller --noconfirm --clean \
   --distpath dist --workpath build \
-  packaging/Bukujutsu.spec || rc=$?
-if [[ ! -x dist/Bukujutsu.app/Contents/MacOS/Bukujutsu ]]; then
+  packaging/Buku-Jutsu.spec || rc=$?
+if [[ ! -x dist/Buku-Jutsu.app/Contents/MacOS/Buku-Jutsu ]]; then
   echo "PyInstaller failed (exit ${rc:-?})" >&2
   exit 1
 fi
 
 # PyInstaller signs ad hoc; check the bundle is intact
-codesign --verify --deep --strict dist/Bukujutsu.app
+codesign --verify --deep --strict dist/Buku-Jutsu.app
 echo
-echo "Built dist/Bukujutsu.app ($(du -sh dist/Bukujutsu.app | cut -f1))"
+echo "Built dist/Buku-Jutsu.app ($(du -sh dist/Buku-Jutsu.app | cut -f1))"
