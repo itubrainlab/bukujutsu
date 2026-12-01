@@ -1,6 +1,7 @@
 # BukuJutsu 🧘
 
 A relaxation neurofeedback game for the **g.tec Unicorn** headset, built with **Panda3D** and **gPype**. A cartoon fighter sits in lotus pose on a stage. The more relaxed you are, the higher he floats. Keep him in the air for **30 seconds in a row** within the **2-minute** session to reach enlightenment.
+The game is intended as a demo showcasing a possible brain-computer interaction paradigm.
 
 ## Main menu
 
