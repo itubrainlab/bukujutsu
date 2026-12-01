@@ -41,7 +41,7 @@ game (4×/s): Welch PSD over the last 2 s on Pz, PO7, Oz, PO8  ◄┘
   overlap, it falls back to an adaptive range based on the spread of all
   calibration data.
 * **Gameplay**: the calm level (0–1) is smoothed with a 1 s time constant. The
-  monk lifts off at 0.5 and lands again below 0.4 (hysteresis). The streak timer
+  monk lifts off at 0.4 and lands again below 0.3 (hysteresis). The streak timer
   runs only while he is aloft and resets when he lands.
 * **Artefacts**: windows whose back-of-head channels are flat (< 1 µV) or red
   (> 200 µV peak-to-peak) are skipped. After 3 s without clean data the monk
@@ -70,7 +70,8 @@ preselects a specific Unicorn, `--notch 60` sets the mains notch for 60 Hz
 countries, and `--fullscreen` runs fullscreen.
 
 **Keys:** `↑`/`↓` + `ENTER` in menus (or the mouse) · `SPACE` relax (simulator only) ·
-`C` recalibrate · `ESC` back to the menu / quit · `R` retry after a connection error.
+`C` recalibrate · `D` debug overlay (live delta/theta/alpha/beta/gamma power and relax index) ·
+`ESC` back to the menu / quit · `R` retry after a connection error.
 
 ### Mac app
 
@@ -126,7 +127,7 @@ Constants at the top of `bukujutsu.py`:
 | `WIN_STREAK_S` | 30 | consecutive seconds aloft to win |
 | `CAL_PHASE_S` | 20 | length of each calibration phase |
 | `LEVEL_TAU_S` | 1.0 | smoothing of the calm level (higher = steadier, slower) |
-| `LIFT_ON` / `LIFT_OFF` | 0.5 / 0.4 | lift-off / landing thresholds |
+| `LIFT_ON` / `LIFT_OFF` | 0.4 / 0.3 | lift-off / landing thresholds |
 
 Quality thresholds (`PTP_GOOD_UV`, `PTP_FAIR_UV`), frequency bands and channel
 selection are in `eeg.py`.

@@ -15,7 +15,7 @@ Run with the project venv (venv/bin/python):
     venv/bin/python bukujutsu.py --offline-sim    # simulated headset, no gPype
 
 Keys: arrows + ENTER in menus - SPACE "relax" (simulator only) -
-      C recalibrate - ESC back / quit
+      C recalibrate - D debug overlay (band powers) - ESC back / quit
 """
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ if __name__ == "__main__" and sys.argv[1:2] == ["--discover-unicorns"]:
 from panda3d.core import (Filename, KeyboardButton, LightRampAttrib, TextNode,
                           TransparencyAttrib, loadPrcFileData)
 
-from eeg import BANDPASS_HZ, Calibration, EEGController, FS, list_unicorns
+from eeg import BANDPASS_HZ, BANDS, Calibration, EEGController, FS, list_unicorns
 
 GAME_NAME = "Buku-Jutsu"
 
@@ -54,7 +54,7 @@ CAL_PHASE_S = 20.0      # duration of each calibration phase
 CAL_SETTLE_S = 3.0      # ignore the start of each phase (window still holds old data)
 FEATURE_PERIOD_S = 0.25 # how often the alpha/beta index is recomputed
 LEVEL_TAU_S = 1.0       # smoothing of the levitation level
-LIFT_ON, LIFT_OFF = 0.5, 0.4  # hysteresis thresholds on the 0..1 level
+LIFT_ON, LIFT_OFF = 0.4, 0.3  # hysteresis thresholds on the 0..1 level
 
 
 def parse_args():
@@ -67,6 +67,7 @@ def parse_args():
     p.add_argument("--fullscreen", action="store_true", help="run fullscreen")
     p.add_argument("--ssaa", type=int, default=2, choices=[1, 2, 3],
                    help="render the 3D scene at N times the window resolution (1 = off)")
+    p.add_argument("--debug", action="store_true", help="start with the EEG debug overlay shown (toggle: D)")
     # developer helpers
     p.add_argument("--fast", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--autopilot", choices=["win", "lose"], help=argparse.SUPPRESS)
@@ -78,7 +79,7 @@ def parse_args():
 
 ARGS = parse_args() if __name__ == "__main__" else argparse.Namespace(
     sim=False, offline_sim=False, serial=None, notch=50.0, fullscreen=False, ssaa=2,
-    fast=False, autopilot=None, screenshots=None, no_scan=False)
+    fast=False, autopilot=None, screenshots=None, no_scan=False, debug=False)
 
 if ARGS.fast:
     SESSION_S, WIN_STREAK_S, CAL_PHASE_S = 45.0, 10.0, 8.0
@@ -223,6 +224,90 @@ class Menu:
         self.root.removeNode()
 
 
+class DebugOverlay:
+    """Top-right panel (toggled with D): live band powers and the relax index."""
+
+    COLORS = {
+        "delta": (0.62, 0.55, 0.75, 0.95),
+        "theta": (0.55, 0.75, 0.6, 0.95),
+        "alpha": GOLDEN,
+        "beta": (0.5, 0.85, 1.0, 0.95),
+        "gamma": (0.95, 0.55, 0.5, 0.95),
+    }
+    ROW = 0.052
+    TEXT = 0.032
+
+    def __init__(self, parent, font):
+        self.root = parent.attachNewNode("debug_overlay")
+        self.font = font
+        n_rows = 2 + len(BANDS) + 4
+        DirectFrame(parent=self.root, frameColor=(0.06, 0.04, 0.05, 0.78),
+                    frameSize=(-0.9, -0.05, -0.04 - (n_rows + 0.6) * self.ROW, -0.04))
+        y = -0.04 - 0.8 * self.ROW
+        self._label((-0.86, y), "EEG debug", GOLDEN, scale=0.038)
+        self._label((-0.09, y), "D to hide", (1, 0.9, 0.75, 0.7), TextNode.ARight)
+        y -= self.ROW
+        dim = (1, 0.9, 0.75, 0.7)
+        self._label((-0.86, y), "band", dim)
+        self._label((-0.69, y), "Hz", dim)
+        self._label((-0.53, y), "share of 1-40 Hz", dim)
+        self._label((-0.09, y), "µV²", dim, TextNode.ARight)
+        self.bars, self.share, self.power = {}, {}, {}
+        for name, (lo, hi) in BANDS.items():
+            y -= self.ROW
+            self._label((-0.86, y), name, self.COLORS[name])
+            self._label((-0.69, y), f"{lo:.0f}-{hi:.0f}", CREAM)
+            self.bars[name] = Bar(self.root, (-0.53, y - 0.002), (0.2, 0.022), self.COLORS[name],
+                                  bg=(1, 1, 1, 0.12))
+            self.share[name] = self._label((-0.24, y), "", CREAM, TextNode.ARight)
+            self.power[name] = self._label((-0.09, y), "", CREAM, TextNode.ARight)
+        y -= 0.45 * self.ROW
+        DirectFrame(parent=self.root, frameColor=(1, 0.9, 0.75, 0.25),
+                    frameSize=(-0.86, -0.09, y, y + 0.003))
+        self.stats = []
+        for label in ("relax index  log10(α/β)", "calm level", "calibration lo / hi",
+                      "clean posterior channels"):
+            y -= self.ROW
+            self._label((-0.86, y), label, CREAM)
+            self.stats.append(self._label((-0.09, y), "", CREAM, TextNode.ARight))
+        self.visible = False
+        self.root.hide()
+
+    def _label(self, pos, text, fg, align=TextNode.ALeft, scale=None):
+        return OnscreenText(parent=self.root, text=text, pos=pos, scale=scale or self.TEXT, fg=fg,
+                            shadow=SHADOW, align=align, font=self.font, mayChange=True)
+
+    def toggle(self):
+        self.visible = not self.visible
+        self.root.show() if self.visible else self.root.hide()
+
+    def set_top(self, z):
+        self.root.setZ(z)
+
+    def update(self, feats, level, levitating, calib, status):
+        if not self.visible:
+            return
+        for name in BANDS:
+            if feats is None:
+                self.bars[name].set(0)
+                self.share[name].setText("-")
+                self.power[name].setText("-")
+            else:
+                rel = feats["rel"][name]
+                self.bars[name].set(rel)
+                self.share[name].setText(f"{100 * rel:.0f}%")
+                self.power[name].setText(f"{feats['bands'][name]:.1f}")
+        if feats is None:
+            self.stats[0].setText(status)
+            self.stats[3].setText("-")
+        else:
+            self.stats[0].setText(f"{feats['index']:+.2f}")
+            self.stats[3].setText(f"{feats['clean']} / {feats['total']}")
+        state = "aloft" if levitating else "grounded"
+        self.stats[1].setText(f"{level:.2f}  (lift {LIFT_ON:.1f} / land {LIFT_OFF:.1f})  {state}")
+        self.stats[2].setText(f"{calib.lo:+.2f} / {calib.hi:+.2f}")
+
+
 class BukuJutsuGame(ShowBase):
     def __init__(self, args):
         ShowBase.__init__(self)
@@ -276,6 +361,7 @@ class BukuJutsuGame(ShowBase):
         self.montage_purpose = "check"
         self.feature_t = 0.0
         self.last_index = None
+        self.last_feats = None
         self.no_data_t = 0.0
         self.level = 0.0
         self.levitating = False
@@ -294,6 +380,7 @@ class BukuJutsuGame(ShowBase):
         self.accept("arrow_down", self.on_arrow, [1])
         self.accept("c", self.on_recalibrate)
         self.accept("r", self.on_retry)
+        self.accept("d", self.debug.toggle)
         self.taskMgr.add(self.update, "update")
         self.set_state("menu")
 
@@ -356,6 +443,9 @@ class BukuJutsuGame(ShowBase):
         self.montage = HeadMontage(self.a2dLeftCenter, self.font, pos=(0.78, 0.1), radius=0.47)
 
         self._build_about()
+        self.debug = DebugOverlay(self.a2dTopRight, self.font)
+        if self.args.debug:
+            self.debug.toggle()
 
         # status line: which headset is active
         self.sim_badge = self._text(self.a2dTopCenter, (0, -0.05), 0.035, fg=(1, 0.9, 0.6, 0.9))
@@ -755,10 +845,12 @@ class BukuJutsuGame(ShowBase):
         if self.feature_t < FEATURE_PERIOD_S:
             return
         self.feature_t = 0.0
-        idx = self.eeg.relax_index() if (self.eeg and self.eeg.state == "running") else None
-        if idx is None:
+        feats = self.eeg.features() if (self.eeg and self.eeg.state == "running") else None
+        self.last_feats = feats
+        if feats is None:
             self.no_data_t += FEATURE_PERIOD_S
             return
+        idx = feats["index"]
         self.no_data_t = 0.0
         self.last_index = idx
         if self.state_t >= CAL_SETTLE_S:
@@ -854,6 +946,15 @@ class BukuJutsuGame(ShowBase):
             if key in ("win", "end", "connect_error"):
                 self.quit()
 
+    def _update_debug(self):
+        # sit below the streak readout while a session is on screen
+        self.debug.set_top(-0.38 if self.state == "play" else 0.0)
+        if self.eeg is None or self.eeg.state != "running":
+            status = "no EEG stream"
+        else:
+            status = "noisy window"
+        self.debug.update(self.last_feats, self.level, self.levitating, self.calib, status)
+
     # ---------------------------------------------------------------- loop
     def update(self, task):
         dt = min(globalClock.getDt(), 0.1)  # noqa: F821 - Panda3D builtin
@@ -862,6 +963,7 @@ class BukuJutsuGame(ShowBase):
         self._sim_input()
         self._sample_features(dt)
         getattr(self, f"update_{self.state}")(dt)
+        self._update_debug()
         self._screenshot()
         self._autopilot()
 

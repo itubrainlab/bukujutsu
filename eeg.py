@@ -35,6 +35,16 @@ UNICORN_CHANNELS = ["Fz", "C3", "Cz", "C4", "Pz", "PO7", "Oz", "PO8"]
 POSTERIOR = [4, 5, 6, 7]  # Pz, PO7, Oz, PO8: where alpha is strongest
 ALPHA_BAND = (8.0, 12.0)
 BETA_BAND = (13.0, 30.0)
+# All bands shown in the debug overlay (inclusive 1 Hz Welch bins). Delta is
+# mostly removed by the 2 Hz high-pass and gamma is cut at 40 Hz, so those two
+# are for monitoring (e.g. drift, muscle) rather than interpretation.
+BANDS = {
+    "delta": (1.0, 3.0),
+    "theta": (4.0, 7.0),
+    "alpha": ALPHA_BAND,
+    "beta": BETA_BAND,
+    "gamma": (31.0, 40.0),
+}
 # Band-pass applied to the raw EEG. 2 Hz removes drift and much of the slow
 # blink/movement energy. The upper cutoff sits well above the top of the beta
 # band (30 Hz): a cutoff is where the filter already attenuates (-3 dB), so the
@@ -452,11 +462,20 @@ class EEGController:
         return None if x is None else np.ptp(x, axis=0)
 
     def relax_index(self) -> Optional[float]:
-        """Median log10(alpha/beta) over clean posterior channels, or None.
+        """Median log10(alpha/beta) over clean posterior channels, or None."""
+        feats = self.features()
+        return None if feats is None else feats["index"]
+
+    def features(self) -> Optional[dict]:
+        """Relax index plus band powers over clean posterior channels, or None.
 
         Channels that are flat (<1 uV peak-to-peak) or that the signal
         check would show red (>200 uV, e.g. blinks, jaw clenches, cable
         movement) are skipped; if none are clean the window is rejected.
+
+        Returns {"index": float, "bands": {name: uV^2}, "rel": {name: 0..1},
+        "clean": n_clean, "total": n_posterior}. Band powers are the median
+        over the clean channels; "rel" is each band's share of the five.
         """
         x = self._window()
         if x is None:
@@ -467,9 +486,18 @@ class EEGController:
         if not good:
             return None
         f, pxx = welch(x[:, good], fs=FS, nperseg=FS, axis=0)
-        a = pxx[(f >= ALPHA_BAND[0]) & (f <= ALPHA_BAND[1])].sum(axis=0)
-        b = pxx[(f >= BETA_BAND[0]) & (f <= BETA_BAND[1])].sum(axis=0)
-        return float(np.median(np.log10((a + 1e-12) / (b + 1e-12))))
+        df = f[1] - f[0]
+        power = {name: pxx[(f >= lo) & (f <= hi)].sum(axis=0) * df  # uV^2 per channel
+                 for name, (lo, hi) in BANDS.items()}
+        index = np.log10((power["alpha"] + 1e-12) / (power["beta"] + 1e-12))
+        total = sum(power.values()) + 1e-12
+        return {
+            "index": float(np.median(index)),
+            "bands": {k: float(np.median(v)) for k, v in power.items()},
+            "rel": {k: float(np.median(v / total)) for k, v in power.items()},
+            "clean": len(good),
+            "total": len(chans),
+        }
 
 
 class Calibration:
