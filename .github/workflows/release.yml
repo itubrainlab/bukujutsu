@@ -1,4 +1,4 @@
-# Builds Buku-Jutsu for macOS, Windows and Linux.
+# Builds BukuJutsu for macOS, Windows and Linux.
 #   push a tag vX.Y.Z (matching version.py)  -> build all three and publish a GitHub release
 #   run manually (Actions tab)                -> build all three, download them from the run
 name: Build and release
@@ -43,7 +43,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Buku-Jutsu-${{ matrix.name }}
+          name: BukuJutsu-${{ matrix.name }}
           path: dist/release/*
           if-no-files-found: error
 
@@ -67,5 +67,5 @@ jobs:
           ls -l release
           gh release create "$GITHUB_REF_NAME" release/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Buku-Jutsu ${GITHUB_REF_NAME#v}" \
+            --title "BukuJutsu ${GITHUB_REF_NAME#v}" \
             --notes-file packaging/RELEASE_NOTES.md

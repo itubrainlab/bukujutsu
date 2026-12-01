@@ -247,11 +247,11 @@ class _UDPReceiver:
                 self.ring.push(frame.reshape(-1, N_CH))
 
 
-FROZEN = bool(getattr(sys, "frozen", False))   # running inside the packaged Buku-Jutsu.app
+FROZEN = bool(getattr(sys, "frozen", False))   # running inside the packaged BukuJutsu.app
 
 BLUETOOTH_BLOCKED = (
-    "macOS blocked Bluetooth. Allow it for Buku-Jutsu in System Settings > Privacy & Security > "
-    "Bluetooth, then restart Buku-Jutsu." if FROZEN else
+    "macOS blocked Bluetooth. Allow it for BukuJutsu in System Settings > Privacy & Security > "
+    "Bluetooth, then restart BukuJutsu." if FROZEN else
     "macOS blocked Bluetooth. Allow it for the app you start the game from (e.g. VS Code) in "
     "System Settings > Privacy & Security > Bluetooth, then restart that app.")
 

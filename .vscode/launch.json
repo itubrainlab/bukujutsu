@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Buku-Jutsu",
+      "name": "BukuJutsu",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/bukujutsu.py",
@@ -10,7 +10,7 @@
       "console": "integratedTerminal"
     },
     {
-      "name": "Buku-Jutsu (fullscreen)",
+      "name": "BukuJutsu (fullscreen)",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/bukujutsu.py",
@@ -19,7 +19,7 @@
       "console": "integratedTerminal"
     },
     {
-      "name": "Buku-Jutsu (simulated headset preselected)",
+      "name": "BukuJutsu (simulated headset preselected)",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/bukujutsu.py",
@@ -28,7 +28,7 @@
       "console": "integratedTerminal"
     },
     {
-      "name": "Buku-Jutsu (offline simulator, no gPype)",
+      "name": "BukuJutsu (offline simulator, no gPype)",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/bukujutsu.py",

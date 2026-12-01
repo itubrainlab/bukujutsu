@@ -1,8 +1,8 @@
-"""Render the Buku-Jutsu app icon (the floating monk) to an .icns file.
+"""Render the BukuJutsu app icon (the floating monk) to an .icns file.
 
     venv/bin/python packaging/make_icon.py
 
-Writes packaging/Buku-Jutsu.icns (and Buku-Jutsu_1024.png). Uses macOS's
+Writes packaging/BukuJutsu.icns (and BukuJutsu_1024.png). Uses macOS's
 ``sips`` and ``iconutil``.
 """
 import os
@@ -87,12 +87,12 @@ def rounded(src_path, out_path):
 
 
 def main():
-    png = os.path.join(HERE, "Buku-Jutsu_1024.png")
+    png = os.path.join(HERE, "BukuJutsu_1024.png")
     with tempfile.TemporaryDirectory() as tmp:
         raw = os.path.join(tmp, "art.png")
         render_art(raw)
         rounded(raw, png)
-        iconset = os.path.join(tmp, "Buku-Jutsu.iconset")
+        iconset = os.path.join(tmp, "BukuJutsu.iconset")
         os.mkdir(iconset)
         for size in (16, 32, 128, 256, 512):
             for scale in (1, 2):
@@ -100,7 +100,7 @@ def main():
                 name = f"icon_{size}x{size}{'@2x' if scale == 2 else ''}.png"
                 subprocess.run(["sips", "-z", str(px), str(px), png, "--out", os.path.join(iconset, name)],
                                check=True, capture_output=True)
-        icns = os.path.join(HERE, "Buku-Jutsu.icns")
+        icns = os.path.join(HERE, "BukuJutsu.icns")
         subprocess.run(["iconutil", "-c", "icns", iconset, "-o", icns], check=True)
     print("wrote", icns)
 

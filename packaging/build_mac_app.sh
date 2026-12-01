@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Build dist/Buku-Jutsu.app from the project venv.
+# Build dist/BukuJutsu.app from the project venv.
 #   packaging/build_mac_app.sh            build the app
 #   packaging/build_mac_app.sh --icon     also re-render the icon first
 set -euo pipefail
@@ -15,9 +15,9 @@ $PY -m pip install --quiet -r packaging/requirements-build.txt
 if [[ "${1:-}" == "--icon" ]]; then
   shift
   $PY packaging/make_icon.py
-elif [[ ! -f packaging/Buku-Jutsu.icns ]]; then
+elif [[ ! -f packaging/BukuJutsu.icns ]]; then
   $PY packaging/make_icon.py
 fi
 
-# builds dist/Buku-Jutsu.app, runs its self-test and zips it into dist/release/
+# builds dist/BukuJutsu.app, runs its self-test and zips it into dist/release/
 $PY packaging/build.py "$@"

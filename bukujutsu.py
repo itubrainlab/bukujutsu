@@ -1,4 +1,4 @@
-"""Buku-Jutsu - a relaxation neurofeedback game for the g.tec Unicorn.
+"""BukuJutsu - a relaxation neurofeedback game for the g.tec Unicorn.
 
 The more relaxed you are (posterior alpha power over beta power), the higher
 the monk floats. Keep him in the air for 30 consecutive seconds within the
@@ -51,7 +51,7 @@ if __name__ == "__main__" and sys.argv[1:2] == ["--self-test"]:
     _plugins = glob.glob(os.path.join(_base, "panda3d", "libpandagl.*"))
     if getattr(sys, "frozen", False) and not _plugins:
         sys.exit("self-test: libpandagl not bundled")
-    print(f"self-test ok: Buku-Jutsu {__version__}")
+    print(f"self-test ok: BukuJutsu {__version__}")
     sys.exit(0)
 
 from panda3d.core import (Filename, KeyboardButton, LightRampAttrib, TextNode,
@@ -60,7 +60,7 @@ from panda3d.core import (Filename, KeyboardButton, LightRampAttrib, TextNode,
 from eeg import (BANDPASS_HZ, BANDS, UNICORN_CHANNELS, Calibration, EEGController, FS,
                  channel_names, list_unicorns)
 
-GAME_NAME = "Buku-Jutsu"
+GAME_NAME = "BukuJutsu"
 
 # ---------------------------------------------------------------------------
 # Game parameters
@@ -110,7 +110,7 @@ loadPrcFileData("", "textures-power-2 none")
 loadPrcFileData("", "notify-level-display error")
 loadPrcFileData("", "audio-library-name null")
 if getattr(sys, "frozen", False):
-    # Buku-Jutsu.app: Panda3D's Config.prc is not bundled, so point it at the
+    # BukuJutsu.app: Panda3D's Config.prc is not bundled, so point it at the
     # display plugin that the PyInstaller spec copies next to the panda3d package
     _p3d = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(sys.executable)), "panda3d")
     loadPrcFileData("", f"plugin-path {Filename.fromOsSpecific(_p3d).getFullpath()}")

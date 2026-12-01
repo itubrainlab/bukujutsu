@@ -1,11 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for Buku-Jutsu on macOS, Windows and Linux.
+"""PyInstaller spec for BukuJutsu on macOS, Windows and Linux.
 
 Build with packaging/build.py (used by CI), or on a Mac with
 packaging/build_mac_app.sh. Output:
-    macOS    dist/Buku-Jutsu.app
-    Windows  dist/Buku-Jutsu/Buku-Jutsu.exe
-    Linux    dist/Buku-Jutsu/Buku-Jutsu
+    macOS    dist/BukuJutsu.app
+    Windows  dist/BukuJutsu/BukuJutsu.exe
+    Linux    dist/BukuJutsu/BukuJutsu
 
 gPype and the g.tec driver packages bring their own PyInstaller hooks
 (registered through the ``pyinstaller40`` entry point), so they need
@@ -19,7 +19,7 @@ import panda3d
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 P3D = os.path.dirname(panda3d.__file__)
-APP_NAME = "Buku-Jutsu"
+APP_NAME = "BukuJutsu"
 _version = {}
 exec(open(os.path.join(ROOT, "version.py")).read(), _version)
 VERSION = _version["__version__"]
@@ -70,7 +70,7 @@ exe = EXE(
     codesign_identity=None,       # macOS: ad-hoc signature; set a Developer ID to distribute
     entitlements_file=None,
     # Windows: PyInstaller converts the PNG to .ico (needs Pillow)
-    icon=os.path.join(SPECPATH, "Buku-Jutsu_1024.png") if WINDOWS else None,
+    icon=os.path.join(SPECPATH, "BukuJutsu_1024.png") if WINDOWS else None,
 )
 
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name=APP_NAME)
@@ -79,8 +79,8 @@ if MAC:
     app = BUNDLE(
         coll,
         name=f"{APP_NAME}.app",
-        icon=os.path.join(SPECPATH, "Buku-Jutsu.icns"),
-        bundle_identifier="com.brainlab.buku-jutsu",
+        icon=os.path.join(SPECPATH, "BukuJutsu.icns"),
+        bundle_identifier="com.brainlab.bukujutsu",
         version=VERSION,
         info_plist={
             "CFBundleName": APP_NAME,
@@ -94,7 +94,7 @@ if MAC:
             # Without this key macOS kills the app the moment it touches Bluetooth;
             # with it, macOS asks the user once and remembers the answer.
             "NSBluetoothAlwaysUsageDescription":
-                "Buku-Jutsu connects to your g.tec Unicorn EEG headset over Bluetooth "
+                "BukuJutsu connects to your g.tec Unicorn EEG headset over Bluetooth "
                 "to measure how relaxed you are.",
             "NSHumanReadableCopyright": "brAIn lab",
         },

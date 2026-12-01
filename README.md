@@ -1,4 +1,4 @@
-# Buku-Jutsu 🧘
+# BukuJutsu 🧘
 
 A relaxation neurofeedback game for the **g.tec Unicorn** headset, built with
 **Panda3D** and **gPype**. A cartoon fighter modelled on Tien Shinhan (bald,
@@ -64,10 +64,10 @@ Open this folder in VS Code; it picks up `venv/bin/python` as the interpreter
 
 | Configuration | What it does |
 |---|---|
-| Buku-Jutsu | starts on the main menu with the Unicorn (auto-detect) selected |
-| Buku-Jutsu (fullscreen) | same, fullscreen |
-| Buku-Jutsu (simulated headset preselected) | simulated headset through gPype, **hold SPACE to relax** |
-| Buku-Jutsu (offline simulator, no gPype) | simulated headset without gPype |
+| BukuJutsu | starts on the main menu with the Unicorn (auto-detect) selected |
+| BukuJutsu (fullscreen) | same, fullscreen |
+| BukuJutsu (simulated headset preselected) | simulated headset through gPype, **hold SPACE to relax** |
+| BukuJutsu (offline simulator, no gPype) | simulated headset without gPype |
 
 Or from a terminal:
 
@@ -102,15 +102,15 @@ system and writes the archive to `dist/release/`.
 
 ### Mac app
 
-Build a stand-alone `Buku-Jutsu.app` (Apple silicon, no Python needed to run it):
+Build a stand-alone `BukuJutsu.app` (Apple silicon, no Python needed to run it):
 
 ```bash
 packaging/build_mac_app.sh
 ```
 
-The app lands in `dist/Buku-Jutsu.app`. Drag it to `/Applications` and start it
+The app lands in `dist/BukuJutsu.app`. Drag it to `/Applications` and start it
 like any other app. The same command-line options work for testing, e.g.
-`dist/Buku-Jutsu.app/Contents/MacOS/Buku-Jutsu --sim`.
+`dist/BukuJutsu.app/Contents/MacOS/BukuJutsu --sim`.
 
 * **Bluetooth:** the app declares why it needs Bluetooth, so on first launch
   macOS asks once: click **Allow**. gPype checks for g.tec devices in the
@@ -119,7 +119,7 @@ like any other app. The same command-line options work for testing, e.g.
 * **Other Macs:** the build is signed ad hoc, which is enough on the Mac that
   built it. On another Mac, Gatekeeper blocks it the first time: right-click
   the app, choose **Open**, and confirm. To hand it out widely, sign it with a
-  Developer ID (`codesign_identity` in `packaging/Buku-Jutsu.spec`) and
+  Developer ID (`codesign_identity` in `packaging/BukuJutsu.spec`) and
   notarize it.
 * **Icon:** `packaging/build_mac_app.sh --icon` re-renders it from the monk model.
 

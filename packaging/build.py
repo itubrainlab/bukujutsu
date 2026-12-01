@@ -1,11 +1,11 @@
-"""Build Buku-Jutsu with PyInstaller and pack it for release.
+"""Build BukuJutsu with PyInstaller and pack it for release.
 
     python packaging/build.py                 # build, self-test, archive
     python packaging/build.py --name macos-arm64
 
 Writes the app to dist/ and the archive to dist/release/:
-    Buku-Jutsu-<version>-<name>.zip      (macOS, Windows)
-    Buku-Jutsu-<version>-<name>.tar.gz   (Linux; keeps the executable bit)
+    BukuJutsu-<version>-<name>.zip      (macOS, Windows)
+    BukuJutsu-<version>-<name>.tar.gz   (Linux; keeps the executable bit)
 
 <name> defaults to "<os>-<cpu>", e.g. macos-arm64, windows-x64, linux-x64.
 Run it with the Python environment that has requirements.txt and
@@ -23,7 +23,7 @@ import tarfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DIST = os.path.join(ROOT, "dist")
-APP = "Buku-Jutsu"
+APP = "BukuJutsu"
 
 sys.path.insert(0, ROOT)
 from version import __version__  # noqa: E402
