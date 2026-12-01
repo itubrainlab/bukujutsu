@@ -25,3 +25,4 @@ No headset? Pick **Simulated headset** in Options and hold SPACE to relax.
 - Calibration chooses each player's channels: the ones where focus and relax differ most (Fz is never used)
 - Debug overlay (press **D**): live delta, theta, alpha, beta and gamma power, relax index and calm level
 - About page explaining how relaxation is detected
+- App icon updated to resemble the redesigned main character (bald, third eye, bare chest, green gi with a red sash)
