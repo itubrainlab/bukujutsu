@@ -1,0 +1,71 @@
+# Builds Buku-Jutsu for macOS, Windows and Linux.
+#   push a tag vX.Y.Z (matching version.py)  -> build all three and publish a GitHub release
+#   run manually (Actions tab)                -> build all three, download them from the run
+name: Build and release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # to create the release
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-14, name: macos-arm64 }       # Apple silicon; gtec-ble needs macOS 14+
+          - { os: windows-latest, name: windows-x64 }
+          - { os: ubuntu-22.04, name: linux-x64 }      # glibc 2.35: runs on Ubuntu 22.04+ and similar
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            packaging/requirements-build.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r packaging/requirements-build.txt
+
+      - name: Build, self-test and archive
+        run: python packaging/build.py --name ${{ matrix.name }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Buku-Jutsu-${{ matrix.name }}
+          path: dist/release/*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l release
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Buku-Jutsu ${GITHUB_REF_NAME#v}" \
+            --notes-file packaging/RELEASE_NOTES.md

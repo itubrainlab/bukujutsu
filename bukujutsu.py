@@ -38,10 +38,27 @@ if __name__ == "__main__" and sys.argv[1:2] == ["--discover-unicorns"]:
     eeg.discovery_main()
     sys.exit(0)
 
+if __name__ == "__main__" and sys.argv[1:2] == ["--self-test"]:
+    # used by CI on the packaged app: import everything the game needs and
+    # check the OpenGL plugin is bundled, without opening a window or Bluetooth
+    import glob
+    import direct.showbase.ShowBase  # noqa: F401
+    import panda3d.core  # noqa: F401
+    import scipy.signal  # noqa: F401
+    import eeg, geometry, montage, supersample, world  # noqa: E401, F401
+    from version import __version__
+    _base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    _plugins = glob.glob(os.path.join(_base, "panda3d", "libpandagl.*"))
+    if getattr(sys, "frozen", False) and not _plugins:
+        sys.exit("self-test: libpandagl not bundled")
+    print(f"self-test ok: Buku-Jutsu {__version__}")
+    sys.exit(0)
+
 from panda3d.core import (Filename, KeyboardButton, LightRampAttrib, TextNode,
                           TransparencyAttrib, loadPrcFileData)
 
-from eeg import BANDPASS_HZ, BANDS, Calibration, EEGController, FS, list_unicorns
+from eeg import (BANDPASS_HZ, BANDS, UNICORN_CHANNELS, Calibration, EEGController, FS,
+                 channel_names, list_unicorns)
 
 GAME_NAME = "Buku-Jutsu"
 
@@ -105,6 +122,7 @@ from direct.gui.OnscreenText import OnscreenText  # noqa: E402
 from direct.showbase.ShowBase import ShowBase  # noqa: E402
 
 import supersample  # noqa: E402
+from version import __version__  # noqa: E402
 from geometry import radial_texture  # noqa: E402
 from montage import HeadMontage  # noqa: E402
 from world import Monk, build_environment, setup_lighting  # noqa: E402
@@ -114,7 +132,10 @@ FONT_CANDIDATES = [
     "/System/Library/Fonts/Supplemental/Futura.ttc",
     "/System/Library/Fonts/Helvetica.ttc",
     "C:/Windows/Fonts/segoeui.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",       # Debian, Ubuntu
+    "/usr/share/fonts/TTF/DejaVuSans.ttf",                   # Arch
+    "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",     # Fedora
+    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
 ]
 
 CREAM = (1.0, 0.97, 0.9, 1)
@@ -240,7 +261,7 @@ class DebugOverlay:
     def __init__(self, parent, font):
         self.root = parent.attachNewNode("debug_overlay")
         self.font = font
-        n_rows = 2 + len(BANDS) + 4
+        n_rows = 2 + len(BANDS) + 5
         DirectFrame(parent=self.root, frameColor=(0.06, 0.04, 0.05, 0.78),
                     frameSize=(-0.9, -0.05, -0.04 - (n_rows + 0.6) * self.ROW, -0.04))
         y = -0.04 - 0.8 * self.ROW
@@ -266,10 +287,12 @@ class DebugOverlay:
                     frameSize=(-0.86, -0.09, y, y + 0.003))
         self.stats = []
         for label in ("relax index  log10(α/β)", "calm level", "calibration lo / hi",
-                      "clean posterior channels"):
+                      "channels in use"):
             y -= self.ROW
             self._label((-0.86, y), label, CREAM)
             self.stats.append(self._label((-0.09, y), "", CREAM, TextNode.ARight))
+        y -= self.ROW
+        self.channel_list = self._label((-0.86, y), "", (1, 0.9, 0.75, 0.8))
         self.visible = False
         self.root.hide()
 
@@ -287,8 +310,9 @@ class DebugOverlay:
     def update(self, feats, level, levitating, calib, status):
         if not self.visible:
             return
+        no_index = feats is None or feats["index"] is None
         for name in BANDS:
-            if feats is None:
+            if no_index:
                 self.bars[name].set(0)
                 self.share[name].setText("-")
                 self.power[name].setText("-")
@@ -297,12 +321,11 @@ class DebugOverlay:
                 self.bars[name].set(rel)
                 self.share[name].setText(f"{100 * rel:.0f}%")
                 self.power[name].setText(f"{feats['bands'][name]:.1f}")
-        if feats is None:
-            self.stats[0].setText(status)
-            self.stats[3].setText("-")
-        else:
-            self.stats[0].setText(f"{feats['index']:+.2f}")
-            self.stats[3].setText(f"{feats['clean']} / {feats['total']}")
+        self.stats[0].setText(status if no_index else f"{feats['index']:+.2f}")
+        wanted = calib.channels if feats is None else feats["wanted"]
+        clean = 0 if feats is None else len(feats["used"])
+        self.stats[3].setText(f"{clean} / {len(wanted)} clean")
+        self.channel_list.setText(channel_names(wanted))
         state = "aloft" if levitating else "grounded"
         self.stats[1].setText(f"{level:.2f}  (lift {LIFT_ON:.1f} / land {LIFT_OFF:.1f})  {state}")
         self.stats[2].setText(f"{calib.lo:+.2f} / {calib.hi:+.2f}")
@@ -472,13 +495,14 @@ class BukuJutsuGame(ShowBase):
                 "1.  The g.tec Unicorn streams 8 EEG channels at 250 Hz through gPype, "
                 f"cleaned by a mains notch and a {BANDPASS_HZ[0]:.0f}-{BANDPASS_HZ[1]:.0f} Hz "
                 "band-pass filter.\n"
-                "2.  Four times a second, the last 2 s from the back of the head "
-                "(Pz, PO7, Oz, PO8) go through a Welch power spectrum.\n"
+                "2.  Four times a second, the last 2 s of each channel go through "
+                "a Welch power spectrum (Fz is left out: blinks dominate it).\n"
                 "3.  Relaxation index = log10 of alpha power (8-12 Hz) over beta power "
-                "(13-30 Hz), the median over the clean channels. Alpha grows when the "
-                "mind settles; beta grows with concentration.\n"
-                "4.  Calibration maps your own focus and relax medians onto a 0-1 "
-                "calm level, so the scale fits your brain.\n"
+                "(13-30 Hz), the median over the clean channels in use. Alpha grows "
+                "when the mind settles; beta grows with concentration.\n"
+                "4.  Calibration picks the channels where your focus and relax differ "
+                "most (the back of the head until then) and maps your own focus and "
+                "relax medians onto a 0-1 calm level, so the scale fits your brain.\n"
                 "5.  The level is smoothed over about 1 s. The monk lifts off above "
                 f"{LIFT_ON:.1f} and lands below {LIFT_OFF:.1f}. Noisy stretches "
                 "(red channels, e.g. blinks or jaw clenching) are skipped.")),
@@ -492,7 +516,8 @@ class BukuJutsuGame(ShowBase):
         DirectFrame(parent=self.about, frameColor=(1, 0.9, 0.75, 0.25),
                     frameSize=(-1.34, 1.34, -0.305, -0.302))
         OnscreenText(parent=self.about,
-                     text="The characters and settings are inspired by the work of Akira Toriyama",
+                     text=f"The characters and settings are inspired by the work of Akira Toriyama"
+                          f"   ·   version {__version__}",
                      pos=(0, -0.375), scale=0.03, fg=(0.85, 0.77, 0.66, 0.95), shadow=SHADOW,
                      font=self.font, mayChange=False)
         self.about.hide()
@@ -749,10 +774,13 @@ class BukuJutsuGame(ShowBase):
         self._hud_visibility()
         msg = self.calib.finish()
         self._say("Calibration complete", msg,
-                  f"Two minutes on the clock. The calmer you are, the higher the monk floats. "
-                  f"Keep him in the air for {WIN_STREAK_S:.0f} seconds in a row to reach enlightenment.",
+                  f"Your calm is read from {channel_names(self.calib.channels)}. The calmer you are, "
+                  f"the higher the monk floats: keep him up for {WIN_STREAK_S:.0f} s in a row.",
                   "ENTER begin   ·   C recalibrate   ·   ESC menu")
+        effects = "  ".join(f"{UNICORN_CHANNELS[c]} {e:+.2f}" for c, e in self.calib.effects.items())
         print(f"[calibration] focus n={len(self.calib.focus)}  relax n={len(self.calib.relax)}  "
+              f"effect size per channel: {effects}")
+        print(f"[calibration] using {channel_names(self.calib.channels)}  "
               f"range=[{self.calib.lo:.2f}, {self.calib.hi:.2f}]  ({msg})")
 
     def update_cal_done(self, dt):
@@ -845,19 +873,20 @@ class BukuJutsuGame(ShowBase):
         if self.feature_t < FEATURE_PERIOD_S:
             return
         self.feature_t = 0.0
-        feats = self.eeg.features() if (self.eeg and self.eeg.state == "running") else None
+        running = self.eeg is not None and self.eeg.state == "running"
+        feats = self.eeg.features(self.calib.channels) if running else None
         self.last_feats = feats
-        if feats is None:
+        if feats is not None and self.state_t >= CAL_SETTLE_S:
+            # calibration keeps every clean channel's index, to choose channels from
+            if self.state == "cal_focus":
+                self.calib.focus.append(feats["per_channel"])
+            elif self.state == "cal_relax":
+                self.calib.relax.append(feats["per_channel"])
+        if feats is None or feats["index"] is None:
             self.no_data_t += FEATURE_PERIOD_S
             return
-        idx = feats["index"]
         self.no_data_t = 0.0
-        self.last_index = idx
-        if self.state_t >= CAL_SETTLE_S:
-            if self.state == "cal_focus":
-                self.calib.focus.append(idx)
-            elif self.state == "cal_relax":
-                self.calib.relax.append(idx)
+        self.last_index = feats["index"]
 
     # ---------------------------------------------------------------- input
     def on_arrow(self, delta):

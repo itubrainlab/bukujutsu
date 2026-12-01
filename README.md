@@ -19,8 +19,7 @@ enlightenment.
 **Signal quality** is the peak-to-peak amplitude of the filtered signal (2–40 Hz,
 mains notch) over the last 2 s: **green ≤ 100 µV**, **yellow ≤ 200 µV**,
 **red > 200 µV**. Electrodes follow the standard Unicorn montage: Fz, C3, Cz,
-C4, Pz, PO7, Oz, PO8. Red back-of-head channels (Pz, PO7, Oz, PO8) are also
-left out of the relaxation score.
+C4, Pz, PO7, Oz, PO8. Red channels are also left out of the relaxation score.
 
 ## How it works
 
@@ -28,8 +27,9 @@ left out of the relaxation score.
 gp.HybridBlack (Unicorn, 8 ch @ 250 Hz)
    └─> gp.Bandstop 48–52 Hz ─> gp.Bandpass 2–40 Hz ─> RingBufferSink (custom gp.INode)
                                                               │
-game (4×/s): Welch PSD over the last 2 s on Pz, PO7, Oz, PO8  ◄┘
-             relax index = log10(alpha 8–12 Hz / beta 13–30 Hz), median over clean channels
+game (4×/s): Welch PSD over the last 2 s, per channel (all but Fz)  ◄┘
+             relax index = log10(alpha 8–12 Hz / beta 13–30 Hz), median over the
+             clean channels in use (Pz, PO7, Oz, PO8 until calibration picks its own)
 ```
 
 * **Calibration**, three steps:
@@ -37,14 +37,24 @@ game (4×/s): Welch PSD over the last 2 s on Pz, PO7, Oz, PO8  ◄┘
   2. **Focus (20 s)**: mental arithmetic problems on screen (beta up, alpha down).
   3. **Relax (20 s)**: slow breathing with the on-screen orb (alpha up).
 
-  The medians of the two phases set the range of the calm meter. If they
-  overlap, it falls back to an adaptive range based on the spread of all
-  calibration data.
+  **Channel selection**: for each channel (C3, Cz, C4, Pz, PO7, Oz, PO8) the
+  game measures how far its relax index moves from focus to relax, in pooled
+  standard deviations (effect size). It keeps the channels with an effect of at
+  least 0.5 and at least 60 % of the best channel's, plus a spare if only one
+  qualifies. Fz is never used: it sits above the eyes, so blinks and forehead
+  muscle dominate it. If no channel separates, it stays with the back of the
+  head (Pz, PO7, Oz, PO8). Posterior alpha is strongest but also drops whenever
+  the eyes are busy; choosing per player lets central channels take over when
+  they separate better.
+
+  The medians of the two phases on the chosen channels set the range of the
+  calm meter. If they overlap, it falls back to an adaptive range based on the
+  spread of all calibration data.
 * **Gameplay**: the calm level (0–1) is smoothed with a 1 s time constant. The
   monk lifts off at 0.4 and lands again below 0.3 (hysteresis). The streak timer
   runs only while he is aloft and resets when he lands.
-* **Artefacts**: windows whose back-of-head channels are flat (< 1 µV) or red
-  (> 200 µV peak-to-peak) are skipped. After 3 s without clean data the monk
+* **Artefacts**: channels that are flat (< 1 µV) or red (> 200 µV
+  peak-to-peak) are skipped; a window with no clean channel in use is skipped. After 3 s without clean data the monk
   slowly sinks.
 
 ## Running
@@ -72,6 +82,23 @@ countries, and `--fullscreen` runs fullscreen.
 **Keys:** `↑`/`↓` + `ENTER` in menus (or the mouse) · `SPACE` relax (simulator only) ·
 `C` recalibrate · `D` debug overlay (live delta/theta/alpha/beta/gamma power and relax index) ·
 `ESC` back to the menu / quit · `R` retry after a connection error.
+
+### Releases (Windows, macOS, Linux)
+
+Ready-made builds are on the GitHub **Releases** page: a zip for macOS 14+
+(Apple silicon) and Windows 10/11 (64-bit), and a tar.gz for Linux x86-64.
+`.github/workflows/release.yml` builds them with PyInstaller on GitHub's
+runners. To publish a new version:
+
+1. set `__version__` in `version.py` (e.g. `0.2.0`) and commit;
+2. tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
+
+The workflow builds all three, runs each app's `--self-test` (imports
+everything and checks the OpenGL plugin is bundled), and creates the release
+with `packaging/RELEASE_NOTES.md` as its description. The tag must match
+`version.py`. Running the workflow by hand (Actions tab) builds without
+releasing. Locally, `python packaging/build.py` does the same for the current
+system and writes the archive to `dist/release/`.
 
 ### Mac app
 
@@ -141,7 +168,9 @@ selection are in `eeg.py`.
   start lines, grandstand, kanji banners, demon masks, palm trees, drifting
   petals) and the Tien-style monk
 * `geometry.py`: mesh builder with cartoon outlines (inverted hull); no external assets
-* `packaging/`: Mac app build (`build_mac_app.sh`, PyInstaller spec, icon renderer, bundled Panda3D config)
+* `packaging/`: app builds (`build.py` for any OS, `build_mac_app.sh`, PyInstaller spec, icon renderer, bundled Panda3D config, release notes)
+* `.github/workflows/release.yml`: builds Windows, macOS and Linux and publishes tagged releases
+* `version.py`: the version number
 
 If gPype ever rejects the custom sink node, the Unicorn pipeline automatically
 uses gPype's stock `UDPSender` (localhost:56000) instead, and the game receives

@@ -33,6 +33,14 @@ FS = 250  # Unicorn / BCI Core-8 sampling rate (Hz)
 N_CH = 8
 UNICORN_CHANNELS = ["Fz", "C3", "Cz", "C4", "Pz", "PO7", "Oz", "PO8"]
 POSTERIOR = [4, 5, 6, 7]  # Pz, PO7, Oz, PO8: where alpha is strongest
+# Channels calibration may choose from. Fz is left out: it sits right above the
+# eyes, so blinks and eye movements (and forehead muscle in beta) dominate it.
+CANDIDATES = [1, 2, 3, 4, 5, 6, 7]  # C3, Cz, C4, Pz, PO7, Oz, PO8
+# Channel selection: a channel is used if relax and focus differ by at least
+# MIN_EFFECT pooled standard deviations, and by at least SELECT_FRACTION of
+# the best channel's difference.
+MIN_EFFECT = 0.5
+SELECT_FRACTION = 0.6
 ALPHA_BAND = (8.0, 12.0)
 BETA_BAND = (13.0, 30.0)
 # All bands shown in the debug overlay (inclusive 1 Hz Welch bins). Delta is
@@ -461,26 +469,33 @@ class EEGController:
         x = self.ring.latest(int(QUALITY_WINDOW_S * FS))
         return None if x is None else np.ptp(x, axis=0)
 
-    def relax_index(self) -> Optional[float]:
-        """Median log10(alpha/beta) over clean posterior channels, or None."""
-        feats = self.features()
+    def relax_index(self, channels=None) -> Optional[float]:
+        """Median log10(alpha/beta) over the clean channels in use, or None."""
+        feats = self.features(channels)
         return None if feats is None else feats["index"]
 
-    def features(self) -> Optional[dict]:
-        """Relax index plus band powers over clean posterior channels, or None.
+    def features(self, channels=None) -> Optional[dict]:
+        """Relax index and band powers, or None if no candidate channel is clean.
 
-        Channels that are flat (<1 uV peak-to-peak) or that the signal
-        check would show red (>200 uV, e.g. blinks, jaw clenches, cable
-        movement) are skipped; if none are clean the window is rejected.
+        ``channels`` are the channels the index uses (default: POSTERIOR; after
+        calibration, the ones it chose). Every clean candidate channel also gets
+        its own index, which calibration uses to choose.
 
-        Returns {"index": float, "bands": {name: uV^2}, "rel": {name: 0..1},
-        "clean": n_clean, "total": n_posterior}. Band powers are the median
-        over the clean channels; "rel" is each band's share of the five.
+        Channels that are flat (<1 uV peak-to-peak) or that the signal check
+        would show red (>200 uV, e.g. blinks, jaw clenches, cable movement)
+        are skipped.
+
+        Returns {"index": float or None (no clean channel in use),
+        "per_channel": {channel: index}, "bands": {name: uV^2},
+        "rel": {name: 0..1}, "used": [channels], "wanted": [channels]}.
+        Band powers are the median over the clean channels in use; "rel" is
+        each band's share of the five.
         """
         x = self._window()
         if x is None:
             return None
-        chans = [c for c in POSTERIOR if c < x.shape[1]]
+        wanted = list(POSTERIOR if channels is None else channels)
+        chans = [c for c in CANDIDATES if c < x.shape[1]]
         ptp = np.ptp(x[:, chans], axis=0)
         good = [c for c, v in zip(chans, ptp) if 1.0 < v <= PTP_FAIR_UV]
         if not good:
@@ -490,31 +505,75 @@ class EEGController:
         power = {name: pxx[(f >= lo) & (f <= hi)].sum(axis=0) * df  # uV^2 per channel
                  for name, (lo, hi) in BANDS.items()}
         index = np.log10((power["alpha"] + 1e-12) / (power["beta"] + 1e-12))
-        total = sum(power.values()) + 1e-12
-        return {
-            "index": float(np.median(index)),
-            "bands": {k: float(np.median(v)) for k, v in power.items()},
-            "rel": {k: float(np.median(v / total)) for k, v in power.items()},
-            "clean": len(good),
-            "total": len(chans),
-        }
+        per_channel = {c: float(v) for c, v in zip(good, index)}
+        use = [i for i, c in enumerate(good) if c in wanted]
+        feats = {"per_channel": per_channel, "used": [good[i] for i in use], "wanted": wanted,
+                 "index": None, "bands": None, "rel": None}
+        if use:
+            total = sum(power.values()) + 1e-12
+            feats["index"] = float(np.median(index[use]))
+            feats["bands"] = {k: float(np.median(v[use])) for k, v in power.items()}
+            feats["rel"] = {k: float(np.median((v / total)[use])) for k, v in power.items()}
+        return feats
+
+
+def channel_names(channels) -> str:
+    return ", ".join(UNICORN_CHANNELS[c] for c in channels)
 
 
 class Calibration:
-    """Maps the raw relax index onto a 0..1 levitation level."""
+    """Chooses the channels to use and maps their relax index onto 0..1.
+
+    ``focus`` and ``relax`` collect one {channel: index} sample per feature
+    update during the two calibration phases.
+    """
+
+    MIN_SAMPLES = 8  # per phase, for a channel to be considered
 
     def __init__(self):
         self.focus: list = []
         self.relax: list = []
+        self.channels = list(POSTERIOR)
+        self.effects: dict = {}
         self.lo = -0.5
         self.hi = 0.5
 
+    def _effect(self, ch):
+        """Relax-minus-focus difference of the channel's index, in pooled SDs."""
+        f = np.array([s[ch] for s in self.focus if ch in s])
+        r = np.array([s[ch] for s in self.relax if ch in s])
+        if len(f) < self.MIN_SAMPLES or len(r) < self.MIN_SAMPLES:
+            return None
+        sd = float(np.sqrt((f.var() + r.var()) / 2)) or 1e-6
+        return (float(np.median(r)) - float(np.median(f))) / sd
+
+    def _choose_channels(self):
+        effects = {c: e for c in CANDIDATES if (e := self._effect(c)) is not None}
+        self.effects = effects
+        ranked = sorted(effects, key=effects.get, reverse=True)
+        if not ranked or effects[ranked[0]] < MIN_EFFECT:
+            return list(POSTERIOR), False
+        best = effects[ranked[0]]
+        chosen = [c for c in ranked if effects[c] >= max(MIN_EFFECT, SELECT_FRACTION * best)]
+        if len(chosen) == 1 and len(ranked) > 1 and effects[ranked[1]] > 0:
+            chosen.append(ranked[1])  # a spare, so one bad electrode does not stop the game
+        return sorted(chosen), True
+
+    def _series(self, samples):
+        out = [np.median([s[c] for c in self.channels if c in s]) for s in samples
+               if any(c in s for c in self.channels)]
+        return np.array(out, dtype=float)
+
     def finish(self) -> str:
-        f = np.array(self.focus) if self.focus else np.array([-0.5])
-        r = np.array(self.relax) if self.relax else np.array([0.5])
+        self.channels, separated = self._choose_channels()
+        f, r = self._series(self.focus), self._series(self.relax)
+        if not len(f):
+            f = np.array([-0.5])
+        if not len(r):
+            r = np.array([0.5])
         lo, hi = float(np.median(f)), float(np.median(r))
         pooled = float(np.std(np.concatenate([f, r]))) or 0.2
-        if hi - lo >= 0.5 * pooled:
+        if separated and hi - lo >= 0.5 * pooled:
             # Clear separation: focus maps to 0 and full levitation needs a
             # little more than the calibration relax level.
             self.lo, self.hi = lo, lo + (hi - lo) * 1.1
