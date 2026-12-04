@@ -127,6 +127,30 @@ Bluetooth under **System Settings › Privacy & Security › Bluetooth**. Withou
 it, macOS kills the process outright. Discovery therefore runs in a child
 process, and the game shows a message instead of closing.
 
+### Connecting the Unicorn on Linux
+
+On Linux, g.tec's driver finds the Unicorn with a classic Bluetooth inquiry
+and then opens a Bluetooth serial (RFCOMM) connection to it. If the headset is
+found but the connection fails (`OPEN_DEVICE_FAILED`), the game retries three
+times and then shows what to check:
+
+1. **Pair and trust it once.** Switch the Unicorn on, then in KDE/GNOME
+   Bluetooth settings pair it, or in a terminal:
+
+   ```bash
+   bluetoothctl
+   ```
+
+   then, inside bluetoothctl: `scan on`, wait for `UN-xxxx.xx.xx` and note its
+   address, `scan off`, `pair <address>`, `trust <address>`, `quit`. Don't
+   `connect` it from the desktop: the game opens the connection itself.
+2. **One connection at a time.** The Unicorn accepts a single connection: close
+   other programs that use it (Unicorn Suite, another game instance) and switch
+   Bluetooth off on other computers it was paired with.
+3. **Still failing?** Turn the headset off and on, and restart Bluetooth
+   (`sudo systemctl restart bluetooth`). g.tec ships the Unicorn with its own
+   Bluetooth dongle; use it if the built-in adapter keeps failing.
+
 ## Setup
 
 Everything runs from the local virtual environment in `venv/` (Python 3.13,

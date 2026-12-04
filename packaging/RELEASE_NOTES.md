@@ -16,7 +16,7 @@ No headset? Pick **Simulated headset** in Options and hold SPACE to relax.
 
 **Windows.** Unzip anywhere and run `BukuJutsu\BukuJutsu.exe`. SmartScreen may warn about an unrecognized app: choose **More info → Run anyway**.
 
-**Linux.** `tar xzf BukuJutsu-*-linux-x64.tar.gz` and run `BukuJutsu/BukuJutsu`. It needs OpenGL and X11 (or XWayland), and BlueZ for the headset.
+**Linux.** `tar xzf BukuJutsu-*-linux-x64.tar.gz` and run `BukuJutsu/BukuJutsu`. It needs OpenGL and X11 (or XWayland), and BlueZ for the headset. Pair and trust the Unicorn once in the Bluetooth settings (or with `bluetoothctl`: `pair` and `trust` its address) before the first session; if the game says it found the Unicorn but could not connect, see "Connecting the Unicorn on Linux" in the README.
 
 ## In this version
 

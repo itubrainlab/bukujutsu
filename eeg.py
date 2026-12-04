@@ -257,12 +257,29 @@ BLUETOOTH_BLOCKED = (
 
 DISCOVERY_FLAG = "--discover-unicorns"
 
-_DISCOVERY_CODE = """
-import sys
-sys.path.insert(0, {here!r})
-import eeg
-eeg.discovery_main()
-"""
+# Opening a Unicorn that discovery has found can still fail: on Linux the
+# driver connects over a Bluetooth serial (RFCOMM) socket, which fails if the
+# headset is not paired, is connected to another computer, or the adapter is
+# still busy with an inquiry. Transient failures are retried a few times.
+OPEN_ATTEMPTS = 3
+OPEN_RETRY_DELAY_S = 2.0
+_RETRYABLE = ("OPEN_DEVICE_FAILED", "CONNECTION_PROBLEM")
+
+
+class OpenFailed(RuntimeError):
+    """A Unicorn was found but could not be connected to; ``title`` and
+    ``detail`` are written for the player."""
+
+    def __init__(self, serial: Optional[str]):
+        name = f"Unicorn {serial}" if serial else "the Unicorn"
+        self.title = f"Found {name} but could not connect"
+        if sys.platform.startswith("linux"):
+            self.detail = ("Pair it in System Settings > Bluetooth (or bluetoothctl: pair, trust) "
+                           "and make sure no other computer or app is connected to it.")
+        else:
+            self.detail = ("Make sure it is paired with this computer and not connected to "
+                           "another one.")
+        super().__init__(f"{self.title}. {self.detail}")
 
 
 def discovery_main():
@@ -360,6 +377,7 @@ class EEGController:
         self._udp = None
         self.state = "idle"  # idle | connecting | running | error
         self.error: Optional[str] = None
+        self.error_title: Optional[str] = None  # short headline for errors written for the player
 
     @property
     def simulated(self) -> bool:
@@ -374,7 +392,7 @@ class EEGController:
         """
         if self.state in ("connecting", "running"):
             return
-        self.state, self.error = "connecting", None
+        self.state, self.error, self.error_title = "connecting", None, None
         threading.Thread(target=self._start, daemon=True).start()
 
     def _start(self):
@@ -383,12 +401,29 @@ class EEGController:
                 self._backend = _OfflineSimulator(self.ring, self.model, self.notch_hz)
                 self._backend.start()
             else:
-                self._start_gpype()
+                self._start_gpype_with_retries()
             self.state = "running"
         except Exception as exc:  # noqa: BLE001 - shown to the user in-game
-            self.error = f"{type(exc).__name__}: {exc}"
+            # our own RuntimeErrors are already written for the player
+            self.error = str(exc) if type(exc) is RuntimeError else f"{type(exc).__name__}: {exc}"
+            if isinstance(exc, OpenFailed):
+                self.error_title, self.error = exc.title, exc.detail
             self.state = "error"
             self._stop_backend()
+
+    def _start_gpype_with_retries(self):
+        for attempt in range(1, OPEN_ATTEMPTS + 1):
+            try:
+                self._start_gpype(check=attempt == 1)
+                return
+            except Exception as exc:  # noqa: BLE001
+                if self.mode != "unicorn" or not any(code in str(exc) for code in _RETRYABLE):
+                    raise
+                print(f"[eeg] opening the Unicorn failed (attempt {attempt}/{OPEN_ATTEMPTS}): {exc}")
+                self._stop_backend()
+                if attempt == OPEN_ATTEMPTS:
+                    raise OpenFailed(self.serial) from exc
+                time.sleep(OPEN_RETRY_DELAY_S)
 
     def _check_unicorn_reachable(self):
         """Fail with a readable message instead of letting macOS kill us.
@@ -408,9 +443,9 @@ class EEGController:
         if self.serial is not None and self.serial not in serials:
             raise RuntimeError(f"Unicorn {self.serial} was not found. Is it switched on?")
 
-    def _start_gpype(self):
+    def _start_gpype(self, check: bool = True):
         gp = import_gpype()
-        if self.mode == "unicorn" and hasattr(gp, "HybridBlack"):
+        if check and self.mode == "unicorn" and hasattr(gp, "HybridBlack"):
             self._check_unicorn_reachable()
         RingBufferSink, RelaxModulator = _build_gpype_nodes()
         p = gp.Pipeline()

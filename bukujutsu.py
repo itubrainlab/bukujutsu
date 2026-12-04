@@ -709,9 +709,11 @@ class BukuJutsuGame(ShowBase):
             if "supported IDEs" in (self.eeg.error or ""):
                 msg = ("gPype only runs inside VS Code, PyCharm or Spyder (or with the g.Pype Runtime). "
                        "Start the game from one of those.")
+            elif self.eeg.error_title:
+                msg = self.eeg.error
             else:
                 msg = f"Could not start EEG: {self.eeg.error}"
-            self._say(GAME_NAME, "connection problem", msg,
+            self._say(GAME_NAME, self.eeg.error_title or "connection problem", msg,
                       "R retry   ·   ESC menu (pick another headset in Options)")
         elif self._eeg_ready():
             self.set_state(self.connect_next)
